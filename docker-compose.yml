@@ -1,0 +1,36 @@
+# Two separate databases, mirroring VM-A (Server 1) and VM-B (Server 2).
+# Development passwords only; both ports listen on localhost only.
+services:
+  server1-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: server1
+      POSTGRES_USER: matchpredict
+      POSTGRES_PASSWORD: matchpredict
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - server1-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matchpredict -d server1"]
+      interval: 2s
+      retries: 30
+
+  server2-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: server2
+      POSTGRES_USER: matchpredict
+      POSTGRES_PASSWORD: matchpredict
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - server2-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U matchpredict -d server2"]
+      interval: 2s
+      retries: 30
+
+volumes:
+  server1-data:
+  server2-data:

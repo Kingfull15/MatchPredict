@@ -1,0 +1,48 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+android {
+    namespace = 'com.matchpredict.app'
+    compileSdk = 37
+
+    defaultConfig {
+        applicationId = 'com.matchpredict.app'
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = '0.1'
+
+        // 10.0.2.2 is the host PC as seen from the Android emulator.
+        // Override with -PserverHost=<ip> for a real phone.
+        def serverHost = providers.gradleProperty('serverHost').getOrElse('10.0.2.2')
+        def serverPort = providers.gradleProperty('serverPort').getOrElse('7000')
+        buildConfigField 'String', 'SERVER_HOST', "\"${serverHost}\""
+        buildConfigField 'int', 'SERVER_PORT', serverPort
+    }
+
+    buildFeatures {
+        buildConfig = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    packaging {
+        resources {
+            excludes += ['META-INF/LICENSE', 'META-INF/NOTICE', 'META-INF/DEPENDENCIES']
+        }
+    }
+}
+
+dependencies {
+    implementation project(':common')
+    implementation libs.appcompat
+    implementation libs.material
+    implementation libs.activity
+    implementation libs.lifecycle.viewmodel
+    implementation libs.lifecycle.livedata
+    implementation libs.recyclerview
+}

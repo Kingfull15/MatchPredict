@@ -1,0 +1,40 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Page-1" id="Na3t8piaNUf72zI9Lniq">
+    <mxGraphModel dx="1406" dy="823" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="B-TzF81nRmRxtxQALkmk-1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="470" width="320" x="230" y="120" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-2" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="1.League Name" vertex="1">
+          <mxGeometry height="30" width="230" x="275" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-3" parent="1" style="swimlane;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=26;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;align=center;fontSize=14;" value="2.Football leagues" vertex="1">
+          <mxGeometry height="116" width="235" x="270" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-4" parent="B-TzF81nRmRxtxQALkmk-3" style="text;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;whiteSpace=wrap;html=1;" value="Item 1" vertex="1">
+          <mxGeometry height="30" width="235" y="26" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-5" parent="B-TzF81nRmRxtxQALkmk-3" style="text;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;whiteSpace=wrap;html=1;" value="Item 2" vertex="1">
+          <mxGeometry height="30" width="235" y="56" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-6" parent="B-TzF81nRmRxtxQALkmk-3" style="text;strokeColor=none;fillColor=none;spacingLeft=4;spacingRight=4;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;whiteSpace=wrap;html=1;" value="Item 3" vertex="1">
+          <mxGeometry height="30" width="235" y="86" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-7" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="3.Create" vertex="1">
+          <mxGeometry height="60" width="120" x="330" y="450" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-8" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="1.League Name-In this are the user will input the name of the league" vertex="1">
+          <mxGeometry height="60" width="140" x="580" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-9" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="2.Football League-this will be a list where the user will select from which football league it wants his league to receive matces to predict." vertex="1">
+          <mxGeometry height="80" width="160" x="570" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="B-TzF81nRmRxtxQALkmk-10" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="3.Create-button which is pressed when the user wants to finish creating the league." vertex="1">
+          <mxGeometry height="80" width="140" x="580" y="320" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

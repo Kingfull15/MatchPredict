@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MatchPredict</string>
+
+    <string name="username">Username</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="login">Log in</string>
+    <string name="register">Register</string>
+    <string name="go_to_register">No account yet? Register</string>
+    <string name="go_to_login">Already registered? Log in</string>
+    <string name="logout">Log out</string>
+
+    <string name="tab_leaderboard">Leaderboard</string>
+    <string name="tab_predict">Predict</string>
+    <string name="tab_league">League</string>
+    <string name="tab_chat">Chat</string>
+
+    <string name="choose_league">League</string>
+    <string name="no_leagues">You are not in a league yet. Create one or join one in the League tab.</string>
+    <string name="no_players">No players yet.</string>
+    <string name="rank_player">Player</string>
+    <string name="rank_points">Points</string>
+    <string name="exact_scores">%1$d exact</string>
+
+    <string name="no_matches">No matches yet for this league.</string>
+    <string name="locks_in">Predictions lock in %1$s</string>
+    <string name="locked">Predictions are locked</string>
+    <string name="results_in">Results are in. Check the leaderboard.</string>
+    <string name="match_header">%1$s · %2$s</string>
+    <string name="final_score">Final %1$d : %2$d</string>
+    <string name="postponed">Postponed or cancelled: no points</string>
+    <string name="others">Others: %1$s</string>
+    <string name="other_prediction">%1$s %2$d:%3$d</string>
+    <string name="save">Save predictions</string>
+    <string name="saved">Predictions saved</string>
+    <string name="fill_both">Enter both scores for a match, or leave both empty.</string>
+    <string name="nothing_to_save">Enter at least one prediction.</string>
+    <string name="home_goals_of">Goals for %1$s</string>
+    <string name="score_separator">:</string>
+    <string name="competition_cl">Champions League</string>
+    <string name="competition_pl">Premier League</string>
+    <string name="competition_sa">Serie A</string>
+
+    <string name="create_league">Create league</string>
+    <string name="your_codes">Join codes of your leagues (tap to copy)</string>
+    <string name="league_code">%1$s: %2$s</string>
+    <string name="code_copied">Code copied</string>
+    <string name="join_league">Join a league</string>
+    <string name="join_code">League code</string>
+    <string name="join">Join</string>
+    <string name="join_sent">Request sent to the admin of %1$s</string>
+    <string name="pending_requests">Pending join requests</string>
+    <string name="no_requests">No pending requests.</string>
+    <string name="request_text">%1$s wants to join %2$s</string>
+    <string name="accept">Accept</string>
+    <string name="decline">Decline</string>
+
+    <string name="league_name">League name</string>
+    <string name="football_leagues">Football leagues</string>
+    <string name="create">Create</string>
+    <string name="creating">Setting up your league…</string>
+
+    <string name="chat_later">Chat is coming in a later version.</string>
+
+    <string name="error_unreachable">Cannot reach the server. Retrying…</string>
+    <string name="local_network_needed">Without local network access the app cannot reach a server on your network. You can allow it in the app settings.</string>
+    <string name="error_generic">Something went wrong. Please try again.</string>
+    <string name="error_unauthorized">Please log in again.</string>
+    <string name="error_username">Username: 3 to 20 letters, digits or underscores.</string>
+    <string name="error_email">Enter a valid email address.</string>
+    <string name="error_password">Password: at least 6 characters (at most 72 bytes).</string>
+    <string name="error_username_taken">That username is taken.</string>
+    <string name="error_email_taken">That email is already registered.</string>
+    <string name="error_credentials">Wrong username or password.</string>
+    <string name="error_league_name">League name: 3 to 40 characters.</string>
+    <string name="error_no_competition">Choose at least one football league.</string>
+    <string name="error_creation">The league could not be created. Please try again.</string>
+    <string name="error_unknown_code">No league has that code.</string>
+    <string name="error_already_member">You are already in that league.</string>
+    <string name="error_already_requested">You already asked to join that league.</string>
+    <string name="error_not_admin">That request is no longer pending.</string>
+    <string name="error_not_member">You are not a member of this league.</string>
+    <string name="error_locked">Too late: predictions are locked.</string>
+    <string name="error_prediction">Scores must be between 0 and 99.</string>
+</resources>
