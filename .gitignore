@@ -36,4 +36,7 @@ local.properties
 *.apk
 
 ### Local runtime data ###
-data/
+/data/
+
+# Secrets
+/config/secrets.env

@@ -1,5 +1,6 @@
 package com.matchpredict.league;
 
+import com.matchpredict.common.dto.ChatMessage;
 import com.matchpredict.common.dto.DayView;
 import com.matchpredict.common.dto.Match;
 import com.matchpredict.common.dto.MatchResult;
@@ -9,6 +10,7 @@ import com.matchpredict.common.dto.Prediction;
 import com.matchpredict.common.dto.ResultsPacket;
 import com.matchpredict.common.dto.SavePredictionsRequest;
 import com.matchpredict.common.net.ServiceException;
+import com.matchpredict.common.protocol.Achievement;
 import com.matchpredict.common.protocol.ErrorCode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -106,6 +108,63 @@ class LeagueStoreTest {
         store = new LeagueStore(dir);
         assertEquals(2, store.dayFor(ANA, 0).matches.get(0).mine.homeGoals);
         assertFalse(store.applyMatches("m1", matches("day2", match("other", 1))), "packet id remembered");
+    }
+
+    @Test
+    void awardsAchievementsAndKeepsTheFirstDate() throws Exception {
+        save(ANA, 0, new Prediction("early", 2, 1), new Prediction("late", 0, 0));
+        assertEquals(List.of("ana"), holders(Achievement.FIRST_STEPS));
+        assertTrue(holders(Achievement.BULLSEYE).isEmpty());
+
+        store.applyResults("r1", results("day1",
+                MatchResult.finished("early", 2, 1), MatchResult.finished("late", 1, 1)));
+
+        assertEquals(List.of("ana"), holders(Achievement.BULLSEYE));
+        assertTrue(holders(Achievement.DAY_WINNER).isEmpty(), "only one player predicted");
+        assertEquals("2026-12-01", store.achievements().achievements.get(1).holders.get(0).date);
+    }
+
+    @Test
+    void aRemovedMemberLosesEverything() throws Exception {
+        save(BEN, 0, new Prediction("early", 2, 1));
+        store.holdMessage(message("x", ANA, BEN));
+        assertTrue(store.removeMember("gone", BEN));
+
+        assertEquals(1, store.leaderboard().size());
+        assertTrue(holders(Achievement.FIRST_STEPS).isEmpty());
+        assertTrue(store.heldFor(BEN).isEmpty());
+        assertEquals(ErrorCode.NOT_MEMBER, assertThrows(ServiceException.class,
+                () -> save(BEN, 0, new Prediction("early", 2, 1))).code());
+        assertThrows(ServiceException.class, () -> store.holdMessage(message("y", ANA, BEN)));
+    }
+
+    @Test
+    void holdsPrivateMessagesUntilTheyAreDelivered() throws Exception {
+        store.holdMessage(message("x", ANA, BEN));
+        store.holdMessage(message("x", ANA, BEN));
+        store.close();
+        store = new LeagueStore(dir);
+        assertEquals(1, store.heldFor(BEN).size(), "stored once, and survives a restart");
+
+        store.delivered(ANA, List.of("x"));
+        assertEquals(1, store.heldFor(BEN).size(), "only the recipient can confirm");
+        store.delivered(BEN, List.of("x"));
+        assertTrue(store.heldFor(BEN).isEmpty());
+    }
+
+    private List<String> holders(String code) throws SQLException {
+        return store.achievements().achievements.stream().filter(a -> a.code.equals(code))
+                .flatMap(a -> a.holders.stream()).map(h -> h.username).toList();
+    }
+
+    private static ChatMessage message(String id, int from, int to) {
+        ChatMessage message = new ChatMessage();
+        message.id = id;
+        message.fromUserId = from;
+        message.fromName = "sender";
+        message.toUserId = to;
+        message.text = "hi";
+        return message;
     }
 
     private void save(int user, long now, Prediction... predictions) throws Exception {

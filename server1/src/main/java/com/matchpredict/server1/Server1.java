@@ -17,6 +17,12 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 
+import com.matchpredict.common.dto.ServerHello;
+import com.matchpredict.common.config.Secrets;
+import com.matchpredict.common.protocol.Competition;
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.logging.Level;
 import java.io.Closeable;
 import java.io.IOException;
 import java.sql.SQLException;
@@ -27,7 +33,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -40,26 +45,22 @@ public final class Server1 implements Closeable {
 
     private static final Logger LOG = Logger.getLogger(Server1.class.getName());
     private static final long ACK_TIMEOUT_MS = 10_000;
-
-    private record MatchDay(String id, LocalDate date, List<Match> matches) {
-    }
-
-    private record Outgoing(String type, String packetId, Object payload) {
-    }
+    private static final long SCHEDULE_SECONDS = 20;
 
     private final HikariDataSource dataSource;
     private final LeagueRepository leagues;
+    private final Database database;
     private final MatchSource source;
     private final Clock clock;
+    private final String secret;
     private final SocketServer server;
-    private final ConcurrentLinkedDeque<Outgoing> outbox = new ConcurrentLinkedDeque<>();
+    private final Scheduler scheduler;
     private final ScheduledExecutorService sender = Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService jobs = Executors.newSingleThreadScheduledExecutor();
     private volatile Connection server2;
-    /** The match day whose results have not been published yet. Kept in memory in this prototype. */
-    private MatchDay openDay;
 
     public Server1(String dbUrl, String dbUser, String dbPassword, String bindAddress, int port,
-                   MatchSource source, Clock clock) throws IOException {
+                   String secret, MatchSource source, Clock clock) throws IOException {
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl(dbUrl);
         config.setUsername(dbUser);
@@ -68,9 +69,12 @@ public final class Server1 implements Closeable {
         this.dataSource = new HikariDataSource(config);
         Flyway.configure().dataSource(dataSource).locations("classpath:db/server1").load().migrate();
         this.leagues = new LeagueRepository(dataSource);
+        this.database = new Database(dataSource);
         this.source = source;
         this.clock = clock;
+        this.secret = secret;
         this.server = new SocketServer(bindAddress, port, this::handle);
+        this.scheduler = new Scheduler(this, database, clock);
     }
 
     public void start() {
@@ -78,115 +82,188 @@ public final class Server1 implements Closeable {
         sender.scheduleWithFixedDelay(this::deliver, 100, 500, TimeUnit.MILLISECONDS);
     }
 
+    /** Runs the 08:00, 01:00 and 06:00 jobs from now on. */
+    public void startSchedule() {
+        jobs.scheduleWithFixedDelay(scheduler::tick, 2, SCHEDULE_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /** Does whatever is due at this moment. */
+    public void runDueJobs() {
+        scheduler.tick();
+    }
+
     public int port() {
         return server.port();
     }
 
-    /** What the 08:00 job will do. Returns a line describing the outcome. */
+    /** Fetches and sends today's matches now. Returns a line describing the outcome. */
     public synchronized String publishMatches() throws Exception {
-        if (openDay != null) {
+        if (database.openDay() != null) {
             return "A match day is already open. Publish its results first.";
         }
-        LocalDate date = LocalDate.now(clock.withZone(ZONE));
+        return publish(today(), Competition.ALL);
+    }
+
+    /** The 08:00 job: only the competitions somebody follows are asked for. */
+    synchronized void fetchScheduledDay(LocalDate date) throws Exception {
+        Set<String> followed = new LinkedHashSet<>();
+        for (LeagueRegistration league : leagues.findAll()) {
+            followed.addAll(league.competitions);
+        }
+        LOG.info(publish(date, followed));
+    }
+
+    private String publish(LocalDate date, Collection<String> competitions) throws Exception {
+        List<Match> matches = competitions.isEmpty() ? List.of() : source.fetchMatches(date, competitions);
         MatchDay day = new MatchDay(date + "-" + UUID.randomUUID().toString().substring(0, 8), date,
-                source.fetchMatches(date));
-        int count = 0;
+                new LinkedHashSet<>(competitions), matches);
+        List<Database.Packet> packets = new ArrayList<>();
         for (LeagueRegistration league : leagues.findAll()) {
-            count += queueMatches(day, league) ? 1 : 0;
+            addMatchesPacket(packets, day, league);
         }
-        openDay = day;
-        return "Match day " + day.id() + ": " + day.matches().size() + " matches, queued for " + count + " league(s).";
+        database.saveDay(day, packets);
+        return "Match day " + day.id() + ": " + matches.size() + " matches, queued for "
+                + packets.size() + " league(s).";
     }
 
-    /** What the 01:00 job will do, with scores from the match source. */
+    /** Sends results now, voiding any match that is not settled. */
     public synchronized String publishResults() throws Exception {
-        if (openDay == null) {
+        MatchDay day = database.openDay();
+        if (day == null) {
             return "There is no open match day.";
         }
-        return publishResults(source.fetchResults(openDay.matches()));
+        return close(day, source.fetchResults(day.matches()));
     }
 
-    /** The matches of the open day, in the order manual results must be given. */
-    public synchronized List<Match> openMatches() {
-        return openDay == null ? List.of() : List.copyOf(openDay.matches());
-    }
-
+    /** Sends results given by hand. */
     public synchronized String publishResults(List<MatchResult> results) throws SQLException {
-        if (openDay == null) {
-            return "There is no open match day.";
+        MatchDay day = database.openDay();
+        return day == null ? "There is no open match day." : close(day, results);
+    }
+
+    /**
+     * The 01:00 job. Unless this is the last attempt, nothing is sent while a match is still
+     * unsettled. Returns whether the day was closed.
+     */
+    synchronized boolean sendResults(MatchDay day, boolean lastAttempt) throws Exception {
+        List<MatchResult> results = day.matches().isEmpty() ? List.of() : source.fetchResults(day.matches());
+        if (!lastAttempt && results.size() < day.matches().size()) {
+            return false;
         }
-        int count = 0;
+        LOG.info(close(day, results));
+        return true;
+    }
+
+    private String close(MatchDay day, List<MatchResult> results) throws SQLException {
+        List<Database.Packet> packets = new ArrayList<>();
         for (LeagueRegistration league : leagues.findAll()) {
-            Set<String> ids = matchesFor(openDay, league).stream().map(m -> m.matchId).collect(Collectors.toSet());
-            if (ids.isEmpty()) {
+            List<Match> matches = matchesFor(day, league);
+            if (matches.isEmpty()) {
                 continue;
             }
             ResultsPacket packet = new ResultsPacket();
             packet.leagueId = league.leagueId;
-            packet.matchDayId = openDay.id();
-            packet.results = results.stream().filter(r -> ids.contains(r.matchId)).collect(Collectors.toList());
-            outbox.add(new Outgoing(MessageType.RESULTS, UUID.randomUUID().toString(), packet));
-            count++;
+            packet.matchDayId = day.id();
+            packet.results = new ArrayList<>();
+            for (Match match : matches) {
+                packet.results.add(results.stream().filter(r -> r.matchId.equals(match.matchId))
+                        .findFirst().orElseGet(() -> MatchResult.voided(match.matchId)));
+            }
+            packets.add(new Database.Packet(MessageType.RESULTS, packet));
         }
-        String line = "Results for " + openDay.id() + " queued for " + count + " league(s).";
-        openDay = null;
-        return line;
+        database.closeDay(day, packets);
+        return "Results for " + day.id() + " queued for " + packets.size() + " league(s).";
+    }
+
+    /** The matches of the open day, in the order manual results must be given. */
+    public synchronized List<Match> openMatches() throws SQLException {
+        MatchDay day = database.openDay();
+        return day == null ? List.of() : day.matches();
     }
 
     public int undeliveredPackets() {
-        return outbox.size();
+        try {
+            return database.queuedPackets();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private LocalDate today() {
+        return LocalDate.ofInstant(clock.instant(), ZONE);
     }
 
     private static List<Match> matchesFor(MatchDay day, LeagueRegistration league) {
         return day.matches().stream()
                 .filter(match -> league.competitions.contains(match.competition))
-                .collect(Collectors.toCollection(ArrayList::new));
+                .collect(Collectors.toList());
     }
 
-    private boolean queueMatches(MatchDay day, LeagueRegistration league) {
+    private static void addMatchesPacket(List<Database.Packet> packets, MatchDay day, LeagueRegistration league) {
         MatchesPacket packet = new MatchesPacket();
         packet.leagueId = league.leagueId;
         packet.matchDayId = day.id();
         packet.date = day.date().toString();
         packet.matches = matchesFor(day, league);
-        if (packet.matches.isEmpty()) {
-            return false;
+        if (!packet.matches.isEmpty()) {
+            packets.add(new Database.Packet(MessageType.MATCHES, packet));
         }
-        outbox.add(new Outgoing(MessageType.MATCHES, UUID.randomUUID().toString(), packet));
-        return true;
     }
 
+    /**
+     * Gives a league created during the day today's matches. If it follows a competition nobody
+     * followed this morning, that one is fetched now and added to the day.
+     */
     private synchronized void sendToday(int leagueId) throws SQLException {
-        if (openDay == null || !openDay.date().equals(LocalDate.now(clock.withZone(ZONE)))) {
+        MatchDay day = database.openDay();
+        if (day == null || !day.date().equals(today())) {
             return;
         }
         for (LeagueRegistration league : leagues.findAll()) {
-            if (league.leagueId == leagueId) {
-                queueMatches(openDay, league);
+            if (league.leagueId != leagueId) {
+                continue;
             }
+            Set<String> missing = new LinkedHashSet<>(league.competitions);
+            missing.removeAll(day.competitions());
+            if (!missing.isEmpty()) {
+                try {
+                    List<Match> matches = new ArrayList<>(day.matches());
+                    matches.addAll(source.fetchMatches(day.date(), missing));
+                    Set<String> competitions = new LinkedHashSet<>(day.competitions());
+                    competitions.addAll(missing);
+                    day = new MatchDay(day.id(), day.date(), competitions, matches);
+                } catch (Exception e) {
+                    LOG.log(Level.WARNING, "Could not fetch " + missing + " for league " + leagueId, e);
+                }
+            }
+            List<Database.Packet> packets = new ArrayList<>();
+            addMatchesPacket(packets, day, league);
+            database.saveDay(day, packets);
         }
     }
 
     /** Sends queued packets in order; one stays queued until Server 2 acknowledges it. */
     private void deliver() {
-        Outgoing next;
-        while ((next = outbox.peek()) != null) {
-            Connection connection = server2;
-            if (connection == null || connection.isClosed()) {
-                return;
+        try {
+            Connection connection;
+            Database.Outgoing next;
+            while ((connection = server2) != null && !connection.isClosed()
+                    && (next = database.nextPacket()) != null) {
+                connection.sendPacket(next.type(), next.packetId(), Json.MAPPER.readTree(next.payload()),
+                        ACK_TIMEOUT_MS);
+                database.removePacket(next.id());
             }
-            try {
-                connection.sendPacket(next.type(), next.packetId(), next.payload(), ACK_TIMEOUT_MS);
-                outbox.poll();
-            } catch (IOException | ServiceException e) {
-                LOG.info("Packet not delivered yet, will retry: " + e.getMessage());
-                return;
-            }
+        } catch (Exception e) {
+            LOG.info("Packet not delivered yet, will retry: " + e.getMessage());
         }
     }
 
     private Object handle(Connection connection, Envelope message) throws Exception {
         if (MessageType.SERVER2_HELLO.equals(message.type)) {
+            if (!Secrets.matches(secret, Json.read(message.payload, ServerHello.class).secret)) {
+                LOG.warning("Rejected a connection with the wrong server secret");
+                throw new ServiceException(ErrorCode.UNAUTHORIZED, "Wrong server secret");
+            }
             server2 = connection;
             LOG.info("Server 2 connected");
             return null;
@@ -211,6 +288,7 @@ public final class Server1 implements Closeable {
 
     @Override
     public void close() throws IOException {
+        jobs.shutdownNow();
         sender.shutdownNow();
         server.close();
         dataSource.close();

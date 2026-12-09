@@ -1,5 +1,6 @@
 package com.matchpredict.app.ui;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -13,13 +14,20 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.tabs.TabLayout;
 import com.matchpredict.app.R;
+import com.matchpredict.common.dto.AchievementEntry;
+import com.matchpredict.common.dto.AchievementHolder;
 import com.matchpredict.common.dto.LeaderboardEntry;
 
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
 public class LeaderboardFragment extends Fragment {
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy");
+
     public LeaderboardFragment() {
         super(R.layout.fragment_leaderboard);
     }
@@ -33,9 +41,46 @@ public class LeaderboardFragment extends Fragment {
         ((RecyclerView) view.findViewById(R.id.ranking)).setAdapter(adapter);
         TextView empty = view.findViewById(R.id.empty);
 
+        View details = view.findViewById(R.id.details);
+        details.setOnClickListener(v -> startActivity(new Intent(requireContext(), LeagueDetailsActivity.class)
+                .putExtra(LeagueDetailsActivity.LEAGUE_ID, model.selectedId())));
         model.leagues.observe(getViewLifecycleOwner(), leagues -> {
+            details.setVisibility(leagues.isEmpty() ? View.INVISIBLE : View.VISIBLE);
             if (leagues.isEmpty()) {
                 Texts.show(empty, R.string.no_leagues);
+            }
+        });
+
+        View standings = view.findViewById(R.id.standings);
+        View achievementsPage = view.findViewById(R.id.achievements_page);
+        TabLayout tabs = view.findViewById(R.id.sub_tabs);
+        tabs.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                boolean first = tab.getPosition() == 0;
+                standings.setVisibility(first ? View.VISIBLE : View.GONE);
+                achievementsPage.setVisibility(first ? View.GONE : View.VISIBLE);
+                model.achievementsShown = !first;
+            }
+
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {
+            }
+
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {
+            }
+        });
+        if (model.achievementsShown) {
+            tabs.selectTab(tabs.getTabAt(1));
+        }
+        ViewGroup achievements = view.findViewById(R.id.achievements);
+        model.achievements.observe(getViewLifecycleOwner(), list -> {
+            achievements.removeAllViews();
+            if (list != null) {
+                for (AchievementEntry entry : list.value.achievements) {
+                    addAchievement(achievements, entry);
+                }
             }
         });
         model.leaderboard.observe(getViewLifecycleOwner(), board -> {
@@ -46,6 +91,25 @@ public class LeaderboardFragment extends Fragment {
                 Texts.show(empty, entries.isEmpty() ? R.string.no_players : 0);
             }
         });
+    }
+
+    private void addAchievement(ViewGroup parent, AchievementEntry entry) {
+        View row = getLayoutInflater().inflate(R.layout.item_achievement, parent, false);
+        ((TextView) row.findViewById(R.id.title)).setText(AchievementTexts.title(entry.code));
+        ((TextView) row.findViewById(R.id.condition)).setText(AchievementTexts.description(entry.code));
+        StringBuilder holders = new StringBuilder();
+        for (AchievementHolder holder : entry.holders) {
+            if (holders.length() > 0) {
+                holders.append('\n');
+            }
+            holders.append(getString(R.string.achievement_holder, holder.username,
+                    LocalDate.parse(holder.date).format(DATE)));
+        }
+        TextView list = row.findViewById(R.id.holders);
+        list.setText(entry.holders.isEmpty() ? getString(R.string.achievement_nobody) : holders.toString());
+        list.setTextColor(ContextCompat.getColor(requireContext(),
+                entry.holders.isEmpty() ? R.color.text_secondary : R.color.primary));
+        parent.addView(row);
     }
 
     private static final class RankingAdapter extends RecyclerView.Adapter<RankingAdapter.Row> {

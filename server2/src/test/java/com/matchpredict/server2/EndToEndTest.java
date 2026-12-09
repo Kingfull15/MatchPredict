@@ -23,6 +23,17 @@ import com.matchpredict.common.protocol.MessageType;
 import com.matchpredict.league.LeagueServer;
 import com.matchpredict.server1.Server1;
 import com.matchpredict.server1.mock.MockMatchSource;
+import com.matchpredict.common.config.Secrets;
+import com.matchpredict.common.dto.ChatMessage;
+import com.matchpredict.common.dto.ChatMessageList;
+import com.matchpredict.common.dto.IdList;
+import com.matchpredict.common.dto.LeagueHello;
+import com.matchpredict.common.dto.LeagueRef;
+import com.matchpredict.common.dto.MemberList;
+import com.matchpredict.common.dto.MemberRef;
+import com.matchpredict.common.dto.ServerHello;
+import com.matchpredict.common.protocol.Json;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -96,7 +107,7 @@ class EndToEndTest {
 
         @Override
         public void restart(LeagueSpec league) throws Exception {
-            LeagueServer server = new LeagueServer(league.id(), data.resolve("league-" + league.id()),
+            LeagueServer server = new LeagueServer(league.id(), league.token(), data.resolve("league-" + league.id()),
                     "127.0.0.1", league.port(), "127.0.0.1", server2.port(), clock);
             server.start();
             running.put(league.id(), server);
@@ -110,6 +121,15 @@ class EndToEndTest {
         @Override
         public boolean isRunning(int leagueId) {
             return running.containsKey(leagueId);
+        }
+
+        @Override
+        public boolean isPortFree(int port) {
+            try (java.net.ServerSocket probe = new java.net.ServerSocket(port)) {
+                return true;
+            } catch (IOException e) {
+                return false;
+            }
         }
 
         @Override
@@ -154,7 +174,7 @@ class EndToEndTest {
         clean(DB1);
         clean(DB2);
         server1 = new Server1(DB1.getJdbcUrl(), DB1.getUsername(), DB1.getPassword(), "127.0.0.1", 0,
-                new MockMatchSource(clock, Duration.ofMinutes(5)), clock);
+                Secrets.DEVELOPMENT, new MockMatchSource(clock, Duration.ofMinutes(5)), clock);
         server1.start();
         Server2.Config config = new Server2.Config();
         config.dbUrl = DB2.getJdbcUrl();
@@ -164,6 +184,8 @@ class EndToEndTest {
         config.publicHost = "127.0.0.1";
         config.firstLeaguePort = 33000;
         config.lastLeaguePort = 33099;
+        // Tests stop league servers on purpose; they must stay stopped.
+        config.reconcileMillis = 3_600_000;
         server2 = new Server2(config);
         server2.start(launcher);
     }
@@ -293,6 +315,142 @@ class EndToEndTest {
 
         ana.request(MessageType.LOGOUT, null, TIMEOUT);
         assertError(ErrorCode.UNAUTHORIZED, () -> enter(league, session));
+    }
+
+    @Test
+    void membersCanBeKickedLeaveAndTakeOver() throws Exception {
+        Connection ana = client();
+        Session anaSession = register(ana, "ana");
+        Connection ben = client();
+        Session benSession = register(ben, "ben");
+        LeagueInfo league = create(ana, "Club", "PL");
+        join(ana, ben, league);
+        Connection anaLeague = enter(league, anaSession);
+        Connection benLeague = enter(league, benSession);
+        await(() -> boardSize(anaLeague) == 2);
+
+        assertError(ErrorCode.NOT_ADMIN, () -> ben.request(MessageType.KICK_MEMBER,
+                new MemberRef(league.id, anaSession.userId), TIMEOUT));
+        assertError(ErrorCode.ADMIN_CANNOT_LEAVE,
+                () -> ana.request(MessageType.LEAVE_LEAGUE, new LeagueRef(league.id), TIMEOUT));
+
+        ana.request(MessageType.KICK_MEMBER, new MemberRef(league.id, benSession.userId), TIMEOUT);
+        await(() -> boardSize(anaLeague) == 1);
+        await(benLeague::isClosed);
+        assertError(ErrorCode.NOT_MEMBER, () -> enter(league, benSession));
+
+        join(ana, ben, league);
+        ana.request(MessageType.TRANSFER_ADMIN, new MemberRef(league.id, benSession.userId), TIMEOUT);
+        assertEquals(benSession.userId, ben.request(MessageType.LEAGUE_MEMBERS, new LeagueRef(league.id),
+                MemberList.class, TIMEOUT).adminId);
+        ana.request(MessageType.LEAVE_LEAGUE, new LeagueRef(league.id), TIMEOUT);
+        assertError(ErrorCode.NOT_ADMIN,
+                () -> ana.request(MessageType.DELETE_LEAGUE, new LeagueRef(league.id), TIMEOUT));
+
+        ben.request(MessageType.DELETE_LEAGUE, new LeagueRef(league.id), TIMEOUT);
+        assertEquals(0, count(DB1, "leagues"));
+        assertEquals(0, count(DB2, "leagues"));
+        assertTrue(launcher.running.isEmpty());
+    }
+
+    @Test
+    void chats() throws Exception {
+        List<ChatMessage> global = new CopyOnWriteArrayList<>();
+        Connection ana = client();
+        Session anaSession = register(ana, "ana");
+        Connection ben = listening(server2.port(), MessageType.GLOBAL_MESSAGE, global);
+        Session benSession = register(ben, "ben");
+        ana.request(MessageType.SEND_GLOBAL, message("g1", 0, " hello all "), TIMEOUT);
+        await(() -> global.size() == 1);
+        assertEquals("ana: hello all", global.get(0).fromName + ": " + global.get(0).text);
+
+        LeagueInfo league = create(ana, "Talkers", "PL");
+        join(ana, ben, league);
+        Connection anaLeague = enter(league, anaSession);
+
+        // Ben is not connected to the league: the private message waits.
+        await(() -> boardSize(anaLeague) == 2);
+        anaLeague.request(MessageType.SEND_PRIVATE, message("p1", benSession.userId, "psst"), TIMEOUT);
+        launcher.stop(league.id);
+        launcher.restart(launcher.specs.get(league.id));
+
+        List<ChatMessage> room = new CopyOnWriteArrayList<>();
+        Connection benLeague = listening(league.port, MessageType.LEAGUE_MESSAGE, room);
+        authWhenReady(benLeague, benSession);
+        ChatMessageList held = benLeague.request(MessageType.PENDING_PRIVATE, null, ChatMessageList.class, TIMEOUT);
+        assertEquals("psst", held.messages.get(0).text);
+        assertEquals(anaSession.userId, held.messages.get(0).fromUserId);
+        benLeague.request(MessageType.PRIVATE_ACK, new IdList(List.of("p1")), TIMEOUT);
+        assertTrue(benLeague.request(MessageType.PENDING_PRIVATE, null, ChatMessageList.class, TIMEOUT)
+                .messages.isEmpty());
+
+        Connection anaAgain = enterWhenReady(league, anaSession);
+        anaAgain.request(MessageType.SEND_LEAGUE, message("l1", 0, "match day!"), TIMEOUT);
+        await(() -> room.size() == 1);
+        assertError(ErrorCode.INVALID_MESSAGE,
+                () -> anaAgain.request(MessageType.SEND_LEAGUE, message("l2", 0, "  "), TIMEOUT));
+        assertError(ErrorCode.NOT_MEMBER,
+                () -> anaAgain.request(MessageType.SEND_PRIVATE, message("p2", 9999, "hi"), TIMEOUT));
+    }
+
+    @Test
+    void impostorsAreRefused() throws Exception {
+        Connection ana = client();
+        register(ana, "ana");
+        LeagueInfo league = create(ana, "Guarded", "PL");
+
+        assertError(ErrorCode.UNAUTHORIZED, () -> client().request(MessageType.LEAGUE_HELLO,
+                new LeagueHello(league.id, "guess"), TIMEOUT));
+        assertError(ErrorCode.UNAUTHORIZED, () -> open(server1.port()).request(MessageType.SERVER2_HELLO,
+                new ServerHello("guess"), TIMEOUT));
+    }
+
+    private void join(Connection admin, Connection player, LeagueInfo league) throws Exception {
+        player.request(MessageType.JOIN_LEAGUE, new JoinRequest(league.joinCode), TIMEOUT);
+        long id = admin.request(MessageType.PENDING_REQUESTS, null, PendingList.class, TIMEOUT).requests.get(0).id;
+        admin.request(MessageType.DECIDE_REQUEST, new Decision(id, true), TIMEOUT);
+    }
+
+    private static int boardSize(Connection league) {
+        try {
+            return board(league).entries.size();
+        } catch (Exception e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    private Connection listening(int port, String type, List<ChatMessage> into) throws IOException {
+        Connection connection = Connection.open("127.0.0.1", port, (c, m) -> {
+            if (type.equals(m.type)) {
+                into.add(Json.read(m.payload, ChatMessage.class));
+            }
+            return null;
+        });
+        opened.add(connection);
+        return connection;
+    }
+
+    private static void authWhenReady(Connection connection, Session session) throws Exception {
+        long deadline = System.currentTimeMillis() + TIMEOUT;
+        while (true) {
+            try {
+                connection.request(MessageType.AUTH, new TokenRequest(session.token), TIMEOUT);
+                return;
+            } catch (ServiceException e) {
+                if (!e.code().equals(ErrorCode.UPSTREAM_UNAVAILABLE) || System.currentTimeMillis() > deadline) {
+                    throw e;
+                }
+                Thread.sleep(100);
+            }
+        }
+    }
+
+    private static ChatMessage message(String id, int to, String text) {
+        ChatMessage message = new ChatMessage();
+        message.id = id;
+        message.toUserId = to;
+        message.text = text;
+        return message;
     }
 
     private interface Call {

@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -36,10 +37,13 @@ public final class MockMatchSource implements MatchSource {
     }
 
     @Override
-    public List<Match> fetchMatches(LocalDate date) {
+    public List<Match> fetchMatches(LocalDate date, Collection<String> competitions) {
         List<Match> matches = new ArrayList<>();
         long firstKickoff = clock.millis() + firstKickoffDelay.toMillis();
         for (String competition : Competition.ALL) {
+            if (!competitions.contains(competition)) {
+                continue;
+            }
             List<String> teams = new ArrayList<>(TEAMS.get(competition));
             Collections.shuffle(teams, random);
             for (int i = 0; i < MATCHES_PER_COMPETITION; i++) {

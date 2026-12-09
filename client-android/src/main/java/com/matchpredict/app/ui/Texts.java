@@ -43,6 +43,8 @@ final class Texts {
             case ErrorCode.NOT_MEMBER: return R.string.error_not_member;
             case ErrorCode.LOCKED: return R.string.error_locked;
             case ErrorCode.INVALID_PREDICTION: return R.string.error_prediction;
+            case ErrorCode.INVALID_MESSAGE: return R.string.error_message;
+            case ErrorCode.ADMIN_CANNOT_LEAVE: return R.string.error_admin_leave;
             case ErrorCode.UPSTREAM_UNAVAILABLE: return R.string.error_unreachable;
             default: return R.string.error_generic;
         }

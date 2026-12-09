@@ -1,0 +1,19 @@
+# VM-A. Install as /etc/systemd/system/matchpredict-server1.service
+[Unit]
+Description=MatchPredict Server 1 (matches and results)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+User=matchpredict
+WorkingDirectory=/opt/matchpredict
+EnvironmentFile=/opt/matchpredict/config/secrets.env
+EnvironmentFile=/opt/matchpredict/config/server1.env
+ExecStart=/opt/matchpredict/server1/build/install/server1/bin/server1
+# No console under systemd; the daily schedule drives everything.
+StandardInput=null
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

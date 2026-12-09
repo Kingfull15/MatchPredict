@@ -30,5 +30,11 @@
         <activity
             android:name=".ui.CreateLeagueActivity"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.LeagueDetailsActivity"
+            android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".ui.ConversationActivity"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

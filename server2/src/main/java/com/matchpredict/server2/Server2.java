@@ -29,10 +29,17 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.flywaydb.core.Flyway;
 
+import com.matchpredict.common.config.Secrets;
+import com.matchpredict.common.dto.ChatMessage;
+import com.matchpredict.common.dto.LeagueHello;
+import com.matchpredict.common.dto.MemberRef;
+import com.matchpredict.common.dto.ServerHello;
+import com.matchpredict.common.protocol.ChatRules;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 import java.io.Closeable;
 import java.io.IOException;
-import java.net.InetAddress;
-import java.net.ServerSocket;
 import java.security.SecureRandom;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -57,6 +64,9 @@ public final class Server2 implements Closeable {
         public int port;
         public String server1Host = "127.0.0.1";
         public int server1Port;
+        public String serverSecret = Secrets.DEVELOPMENT;
+        /** How often leagues are checked and unfinished deletions retried. */
+        public long reconcileMillis = 30_000;
         /** The address clients use to reach league servers. */
         public String publicHost = "10.0.2.2";
         public int firstLeaguePort = 32000;
@@ -74,6 +84,8 @@ public final class Server2 implements Closeable {
 
     private static final Logger LOG = Logger.getLogger(Server2.class.getName());
     private static final long SERVER1_TIMEOUT_MS = 10_000;
+    /** Longer, because Server 1 may have to ask the football API first. */
+    private static final long SEND_TODAY_TIMEOUT_MS = 30_000;
     private static final String CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 6;
     private static final int MIN_NAME = 3;
@@ -91,6 +103,11 @@ public final class Server2 implements Closeable {
     /** Completed when a newly started league server says hello. */
     private final Map<Integer, CompletableFuture<Void>> starting = new ConcurrentHashMap<>();
     private final Object allocation = new Object();
+    /** Held while a deployment is restarted or torn down, so the two never overlap. */
+    private final Object lifecycle = new Object();
+    private final ScheduledExecutorService reconciler = Executors.newSingleThreadScheduledExecutor();
+    /** Global chat goes out on its own thread so a slow client cannot delay the sender's reply. */
+    private final ExecutorService broadcaster = Executors.newSingleThreadExecutor();
 
     public Server2(Config config) throws IOException {
         this.config = config;
@@ -108,7 +125,8 @@ public final class Server2 implements Closeable {
         this.server = new SocketServer(config.bindAddress, config.port, this::handle);
         this.server1 = new PersistentConnection("Server 1", config.server1Host, config.server1Port,
                 this::handleServer1,
-                connection -> connection.request(MessageType.SERVER2_HELLO, null, SERVER1_TIMEOUT_MS));
+                connection -> connection.request(MessageType.SERVER2_HELLO,
+                        new ServerHello(config.serverSecret), SERVER1_TIMEOUT_MS));
     }
 
     public int port() {
@@ -120,16 +138,56 @@ public final class Server2 implements Closeable {
         this.launcher = leagueLauncher;
         // A league still being created when Server 2 stopped never finished: discard it.
         for (LeagueRepository.League league : leagues.byStatus("CREATING")) {
-            launcher.remove(league.id());
-            leagues.delete(league.id());
+            leagues.markDeleting(league.id());
         }
         server.start();
         server1.start();
         for (LeagueRepository.League league : leagues.byStatus("ACTIVE")) {
+            restart(league);
+        }
+        reconciler.scheduleWithFixedDelay(this::reconcile, Math.min(2000, config.reconcileMillis),
+                config.reconcileMillis, TimeUnit.MILLISECONDS);
+    }
+
+    /** Finishes deletions and brings back league servers that have disappeared. */
+    private void reconcile() {
+        try {
+            for (LeagueRepository.League league : leagues.byStatus("DELETING")) {
+                tearDown(league.id());
+            }
+            for (LeagueRepository.League league : leagues.byStatus("ACTIVE")) {
+                synchronized (lifecycle) {
+                    LeagueRepository.League now = leagues.find(league.id());
+                    if (now != null && now.status().equals("ACTIVE") && !launcher.isRunning(now.id())) {
+                        restart(now);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            LOG.log(Level.WARNING, "Checking the leagues failed", e);
+        }
+    }
+
+    private void restart(LeagueRepository.League league) {
+        try {
+            launcher.restart(spec(league));
+        } catch (Exception e) {
+            LOG.log(Level.WARNING, "Could not restart league " + league.id(), e);
+        }
+    }
+
+    /**
+     * Removes the deployment, the volume, the records on Server 1 and finally the league here.
+     * If a step fails the league stays in the DELETING state and is tried again later.
+     */
+    private void tearDown(int leagueId) {
+        synchronized (lifecycle) {
             try {
-                launcher.restart(spec(league));
+                launcher.remove(leagueId);
+                server1.get().request(MessageType.REMOVE_LEAGUE, new LeagueRef(leagueId), SERVER1_TIMEOUT_MS);
+                leagues.delete(leagueId);
             } catch (Exception e) {
-                LOG.log(Level.WARNING, "Could not restart league " + league.id(), e);
+                LOG.warning("League " + leagueId + " is not fully removed yet: " + e.getMessage());
             }
         }
     }
@@ -146,7 +204,7 @@ public final class Server2 implements Closeable {
                 return logIn(connection, new Session(token, user.userId, user.username));
             }
             case MessageType.LEAGUE_HELLO:
-                return leagueHello(connection, Json.read(message.payload, LeagueRef.class).leagueId);
+                return leagueHello(connection, Json.read(message.payload, LeagueHello.class));
             case MessageType.VALIDATE_TOKEN:
                 return validateToken(connection, Json.read(message.payload, ValidateTokenRequest.class));
             default:
@@ -180,8 +238,88 @@ public final class Server2 implements Closeable {
             case MessageType.DECIDE_REQUEST:
                 decide(user, Json.read(message.payload, Decision.class));
                 return null;
+            case MessageType.LEAGUE_MEMBERS:
+                return members(user, Json.read(message.payload, LeagueRef.class).leagueId);
+            case MessageType.KICK_MEMBER: {
+                MemberRef target = Json.read(message.payload, MemberRef.class);
+                if (target.userId == user.userId) {
+                    throw new ServiceException(ErrorCode.BAD_REQUEST, "Use leave instead");
+                }
+                removeMember(user.userId, target.leagueId, target.userId);
+                return null;
+            }
+            case MessageType.LEAVE_LEAGUE:
+                removeMember(user.userId, Json.read(message.payload, LeagueRef.class).leagueId, user.userId);
+                return null;
+            case MessageType.TRANSFER_ADMIN: {
+                MemberRef target = Json.read(message.payload, MemberRef.class);
+                leagues.transferAdmin(target.leagueId, user.userId, target.userId);
+                notifyMembers(target.leagueId, MessageType.LEAGUES_CHANGED);
+                notifyUser(target.userId, MessageType.JOIN_REQUESTS_CHANGED);
+                notifyUser(user.userId, MessageType.JOIN_REQUESTS_CHANGED);
+                return null;
+            }
+            case MessageType.DELETE_LEAGUE:
+                deleteLeague(user, Json.read(message.payload, LeagueRef.class).leagueId);
+                return null;
+            case MessageType.SEND_GLOBAL:
+                return sendGlobal(user, Json.read(message.payload, ChatMessage.class));
             default:
                 throw new ServiceException(ErrorCode.BAD_REQUEST, "Unknown message " + message.type);
+        }
+    }
+
+    private MemberList members(Member user, int leagueId) throws SQLException, ServiceException {
+        LeagueRepository.League league = leagues.find(leagueId);
+        if (league == null || !leagues.isMember(leagueId, user.userId)) {
+            throw new ServiceException(ErrorCode.NOT_MEMBER);
+        }
+        MemberList list = new MemberList();
+        list.adminId = league.adminId();
+        list.members = leagues.members(leagueId);
+        return list;
+    }
+
+    private void removeMember(int actingUserId, int leagueId, int userId) throws SQLException, ServiceException {
+        leagues.removeMember(leagueId, actingUserId, userId, UUID.randomUUID().toString(),
+                MessageType.MEMBER_REMOVED, Json.write(new MemberRef(leagueId, userId)));
+        delivery.wake(leagueId);
+        notifyUser(userId, MessageType.LEAGUES_CHANGED);
+        notifyMembers(leagueId, MessageType.LEAGUES_CHANGED);
+    }
+
+    private void deleteLeague(Member user, int leagueId) throws SQLException, ServiceException {
+        leagues.beginDelete(leagueId, user.userId);
+        notifyMembers(leagueId, MessageType.LEAGUES_CHANGED);
+        notifyUser(user.userId, MessageType.JOIN_REQUESTS_CHANGED);
+        tearDown(leagueId);
+    }
+
+    /** Global chat is live only: nothing is stored, and only connected users see it. */
+    private ChatMessage sendGlobal(Member user, ChatMessage request) throws ServiceException {
+        String text = ChatRules.clean(request.text);
+        if (text == null || !ChatRules.validId(request.id)) {
+            throw new ServiceException(ErrorCode.INVALID_MESSAGE, "Invalid message");
+        }
+        ChatMessage chat = new ChatMessage();
+        chat.id = request.id;
+        chat.fromUserId = user.userId;
+        chat.fromName = user.username;
+        chat.text = text;
+        chat.sentAtMillis = System.currentTimeMillis();
+        broadcaster.execute(() -> {
+            for (Connection connection : server.connections()) {
+                if (connection.attachment() instanceof ClientSession) {
+                    connection.push(MessageType.GLOBAL_MESSAGE, chat);
+                }
+            }
+        });
+        return chat;
+    }
+
+    private void notifyMembers(int leagueId, String type) throws SQLException {
+        for (Member member : leagues.members(leagueId)) {
+            notifyUser(member.userId, type);
         }
     }
 
@@ -205,7 +343,8 @@ public final class Server2 implements Closeable {
         LeagueRepository.League league;
         CompletableFuture<Void> ready = new CompletableFuture<>();
         synchronized (allocation) {
-            league = leagues.insert(name, user.userId, newJoinCode(), competitions, freePort());
+            league = leagues.insert(name, user.userId, newJoinCode(), competitions, freePort(),
+                    UUID.randomUUID().toString().replace("-", "") + newJoinCode());
             starting.put(league.id(), ready);
         }
         boolean created = false;
@@ -214,7 +353,7 @@ public final class Server2 implements Closeable {
                     new LeagueRegistration(league.id(), name, competitions), SERVER1_TIMEOUT_MS);
             launcher.create(spec(league));
             awaitReady(league.id(), ready);
-            server1.get().request(MessageType.SEND_TODAY, new LeagueRef(league.id()), SERVER1_TIMEOUT_MS);
+            server1.get().request(MessageType.SEND_TODAY, new LeagueRef(league.id()), SEND_TODAY_TIMEOUT_MS);
             leagues.activate(league.id());
             created = true;
         } catch (Exception e) {
@@ -223,7 +362,12 @@ public final class Server2 implements Closeable {
         } finally {
             starting.remove(league.id());
             if (!created) {
-                rollBack(league.id());
+                try {
+                    leagues.markDeleting(league.id());
+                    tearDown(league.id());
+                } catch (SQLException e) {
+                    LOG.log(Level.SEVERE, "Could not roll back league " + league.id(), e);
+                }
             }
         }
         return info(league, user.userId);
@@ -243,20 +387,6 @@ public final class Server2 implements Closeable {
                     throw new IOException("The league server did not become ready in time");
                 }
             }
-        }
-    }
-
-    private void rollBack(int leagueId) {
-        launcher.remove(leagueId);
-        try {
-            server1.get().request(MessageType.REMOVE_LEAGUE, new LeagueRef(leagueId), SERVER1_TIMEOUT_MS);
-        } catch (IOException | ServiceException e) {
-            LOG.warning("Server 1 may still list league " + leagueId + ": " + e.getMessage());
-        }
-        try {
-            leagues.delete(leagueId);
-        } catch (SQLException e) {
-            LOG.log(Level.SEVERE, "Could not delete league " + leagueId, e);
         }
     }
 
@@ -289,9 +419,12 @@ public final class Server2 implements Closeable {
         notifyUser(admin.userId, MessageType.JOIN_REQUESTS_CHANGED);
     }
 
-    private MemberList leagueHello(Connection connection, int leagueId) throws SQLException, ServiceException {
-        if (leagues.find(leagueId) == null) {
-            throw new ServiceException(ErrorCode.BAD_REQUEST, "Unknown league " + leagueId);
+    private MemberList leagueHello(Connection connection, LeagueHello hello) throws SQLException, ServiceException {
+        int leagueId = hello.leagueId;
+        LeagueRepository.League league = leagues.find(leagueId);
+        if (league == null || league.status().equals("DELETING") || !Secrets.matches(league.token(), hello.token)) {
+            LOG.warning("Rejected a league server claiming to be league " + leagueId);
+            throw new ServiceException(ErrorCode.UNAUTHORIZED, "Unknown league or wrong token");
         }
         connection.attach(new LeagueLink(leagueId));
         MemberList list = new MemberList();
@@ -353,7 +486,8 @@ public final class Server2 implements Closeable {
     }
 
     private static LeagueLauncher.LeagueSpec spec(LeagueRepository.League league) {
-        return new LeagueLauncher.LeagueSpec(league.id(), league.name(), league.competitions(), league.port());
+        return new LeagueLauncher.LeagueSpec(league.id(), league.name(), league.competitions(), league.port(),
+                league.token());
     }
 
     /** Random codes from 32^6 values; the unique column rejects the rare collision. */
@@ -368,23 +502,17 @@ public final class Server2 implements Closeable {
     private int freePort() throws SQLException, ServiceException {
         List<Integer> used = leagues.usedPorts();
         for (int port = config.firstLeaguePort; port <= config.lastLeaguePort; port++) {
-            if (!used.contains(port) && canBind(port)) {
+            if (!used.contains(port) && launcher.isPortFree(port)) {
                 return port;
             }
         }
         throw new ServiceException(ErrorCode.CREATION_FAILED, "No free port for another league");
     }
 
-    private boolean canBind(int port) {
-        try (ServerSocket probe = new ServerSocket(port, 1, InetAddress.getByName(config.bindAddress))) {
-            return true;
-        } catch (IOException e) {
-            return false;
-        }
-    }
-
     @Override
     public void close() throws IOException {
+        reconciler.shutdownNow();
+        broadcaster.shutdownNow();
         server1.close();
         delivery.close();
         server.close();

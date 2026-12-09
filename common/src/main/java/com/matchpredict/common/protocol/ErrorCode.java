@@ -23,6 +23,9 @@ public final class ErrorCode {
     public static final String INVALID_PREDICTION = "INVALID_PREDICTION";
     public static final String UPSTREAM_UNAVAILABLE = "UPSTREAM_UNAVAILABLE";
 
+    public static final String INVALID_MESSAGE = "INVALID_MESSAGE";
+    public static final String ADMIN_CANNOT_LEAVE = "ADMIN_CANNOT_LEAVE";
+
     private ErrorCode() {
     }
 }

@@ -14,6 +14,7 @@ public final class LeagueServerMain {
         int leagueId = Integer.parseInt(Env.require("LEAGUE_ID"));
         LeagueServer server = new LeagueServer(
                 leagueId,
+                Env.require("LEAGUE_TOKEN"),
                 Path.of(Env.get("DATA_DIR", "/data")),
                 Env.get("BIND_ADDRESS", "127.0.0.1"),
                 Integer.parseInt(Env.require("LEAGUE_PORT")),

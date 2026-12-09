@@ -21,3 +21,15 @@ dependencies {
     testImplementation libs.junit.jupiter
     testRuntimeOnly libs.junit.launcher
 }
+
+// The container image runs "java -jar /app/league-server.jar" with the libraries next to it.
+tasks.named('jar') {
+    archiveFileName = 'league-server.jar'
+    def libraries = configurations.runtimeClasspath
+    inputs.files(libraries)
+    doFirst {
+        manifest.attributes(
+                'Main-Class': 'com.matchpredict.league.LeagueServerMain',
+                'Class-Path': libraries.files.collect { it.name }.join(' '))
+    }
+}

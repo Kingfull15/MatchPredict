@@ -9,35 +9,50 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Shared accept loop used by all three servers. */
 public final class SocketServer implements Closeable {
     private static final Logger LOG = Logger.getLogger(SocketServer.class.getName());
 
-    private final ServerSocket serverSocket;
+    private final List<ServerSocket> sockets = new ArrayList<>();
     private final MessageHandler handler;
     private final Set<Connection> connections = ConcurrentHashMap.newKeySet();
 
-    /** Port 0 picks a free port; see {@link #port()}. */
-    public SocketServer(String bindAddress, int port, MessageHandler handler) throws IOException {
-        this.serverSocket = new ServerSocket(port, 50, InetAddress.getByName(bindAddress));
+    /**
+     * Listens on one address, or several separated by commas, all on the same port.
+     * Port 0 picks a free port; see {@link #port()}.
+     */
+    public SocketServer(String bindAddresses, int port, MessageHandler handler) throws IOException {
         this.handler = handler;
+        try {
+            for (String address : bindAddresses.split(",")) {
+                int actual = sockets.isEmpty() ? port : port();
+                sockets.add(new ServerSocket(actual, 50, InetAddress.getByName(address.trim())));
+            }
+        } catch (IOException e) {
+            close();
+            throw e;
+        }
     }
 
     public void start() {
-        Thread thread = new Thread(this::acceptLoop, "accept-" + port());
-        thread.start();
+        for (ServerSocket socket : sockets) {
+            Thread thread = new Thread(() -> acceptLoop(socket), "accept-" + port());
+            thread.start();
+        }
     }
 
     public int port() {
-        return serverSocket.getLocalPort();
+        return sockets.get(0).getLocalPort();
     }
 
     public Set<Connection> connections() {
         return connections;
     }
 
-    private void acceptLoop() {
+    private void acceptLoop(ServerSocket serverSocket) {
         while (!serverSocket.isClosed()) {
             try {
                 Socket socket = serverSocket.accept();
@@ -55,7 +70,9 @@ public final class SocketServer implements Closeable {
 
     @Override
     public void close() throws IOException {
-        serverSocket.close();
+        for (ServerSocket socket : sockets) {
+            socket.close();
+        }
         for (Connection connection : connections) {
             connection.close();
         }

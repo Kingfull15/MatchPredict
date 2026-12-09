@@ -1,0 +1,18 @@
+# VM-B. Install as /etc/systemd/system/matchpredict-server2.service
+[Unit]
+Description=MatchPredict Server 2 (accounts, leagues, relay)
+After=network-online.target docker.service k3s.service
+Wants=network-online.target
+
+[Service]
+User=matchpredict
+SupplementaryGroups=docker
+WorkingDirectory=/opt/matchpredict
+EnvironmentFile=/opt/matchpredict/config/secrets.env
+EnvironmentFile=/opt/matchpredict/config/server2.env
+ExecStart=/opt/matchpredict/server2/build/install/server2/bin/server2
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

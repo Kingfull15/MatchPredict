@@ -18,6 +18,9 @@ dependencies {
     implementation libs.hikari
     implementation libs.flyway.core
     implementation libs.bcrypt
+    implementation libs.fabric8
+    implementation libs.docker.java.core
+    implementation libs.docker.java.transport
     runtimeOnly libs.flyway.postgresql
     runtimeOnly libs.postgresql
 

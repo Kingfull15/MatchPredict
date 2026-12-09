@@ -11,6 +11,7 @@ import androidx.lifecycle.MutableLiveData;
 
 import com.matchpredict.app.MatchPredictApp;
 import com.matchpredict.app.data.Repository;
+import com.matchpredict.common.dto.AchievementList;
 import com.matchpredict.common.dto.DayView;
 import com.matchpredict.common.dto.Leaderboard;
 import com.matchpredict.common.dto.LeagueInfo;
@@ -41,6 +42,7 @@ public class MainViewModel extends AndroidViewModel {
 
     final MutableLiveData<List<LeagueInfo>> leagues = new MutableLiveData<>();
     final MutableLiveData<OfLeague<Leaderboard>> leaderboard = new MutableLiveData<>();
+    final MutableLiveData<OfLeague<AchievementList>> achievements = new MutableLiveData<>();
     final MutableLiveData<OfLeague<DayView>> day = new MutableLiveData<>();
     final MutableLiveData<PendingList> requests = new MutableLiveData<>();
     /** A text to show above the screen while something cannot be loaded, or 0. */
@@ -52,6 +54,9 @@ public class MainViewModel extends AndroidViewModel {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable retry = this::refresh;
     private int selectedId = -1;
+    private final MutableLiveData<Integer> selection = new MutableLiveData<>(-1);
+    /** Which sub-tab of the leaderboard is open. */
+    boolean achievementsShown;
     private boolean visible;
     /** Replies from an older round of loading are ignored. */
     private int generation;
@@ -62,6 +67,11 @@ public class MainViewModel extends AndroidViewModel {
 
     Repository repository() {
         return ((MatchPredictApp) getApplication()).repository();
+    }
+
+    /** Changes when another league is picked in a dropdown. */
+    LiveData<Integer> selection() {
+        return selection;
     }
 
     LiveData<Integer> problem() {
@@ -75,6 +85,7 @@ public class MainViewModel extends AndroidViewModel {
     void select(int leagueId) {
         if (leagueId != selectedId) {
             selectedId = leagueId;
+            selection.setValue(leagueId);
             refresh();
         }
     }
@@ -98,16 +109,20 @@ public class MainViewModel extends AndroidViewModel {
         load(round, repository()::pendingRequests, requests::setValue);
         load(round, repository()::myLeagues, list -> {
             leagues.setValue(list.leagues);
+            repository().keepConnected(list.leagues);
             LeagueInfo selected = pick(list.leagues);
             if (selected == null) {
                 selectedId = -1;
                 leaderboard.setValue(null);
+                achievements.setValue(null);
                 day.setValue(null);
                 return;
             }
             selectedId = selected.id;
             load(round, () -> repository().leaderboard(selected),
                     board -> ifSelected(selected, () -> leaderboard.setValue(new OfLeague<>(selected, board))));
+            load(round, () -> repository().achievements(selected), list2 -> ifSelected(selected,
+                    () -> achievements.setValue(new OfLeague<>(selected, list2))));
             load(round, () -> repository().day(selected),
                     view -> ifSelected(selected, () -> day.setValue(new OfLeague<>(selected, view))));
         });

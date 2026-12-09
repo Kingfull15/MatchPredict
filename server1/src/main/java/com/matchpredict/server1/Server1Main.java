@@ -1,13 +1,16 @@
 package com.matchpredict.server1;
 
 import com.matchpredict.common.config.Env;
+import com.matchpredict.common.config.Secrets;
 import com.matchpredict.common.dto.Match;
 import com.matchpredict.common.dto.MatchResult;
+import com.matchpredict.server1.football.FootballDataMatchSource;
 import com.matchpredict.server1.mock.MockMatchSource;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -21,8 +24,8 @@ public final class Server1Main {
     private static final Pattern SCORE = Pattern.compile("(\\d{1,2}):(\\d{1,2})");
     private static final String HELP = """
             Commands:
-              matches                 publish today's mock matches (the 08:00 job)
-              results                 publish random results (the 01:00 job)
+              matches                 publish today's matches now
+              results                 publish results now (random with mock data)
               results 2:1 x 0:0 ...   publish these scores, in 'list' order; x = postponed
               list                    show the open match day
               quit""";
@@ -33,16 +36,42 @@ public final class Server1Main {
     public static void main(String[] args) throws Exception {
         System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "warn");
         Clock clock = Clock.systemUTC();
+        String apiKey = Env.get("FOOTBALL_API_KEY", null);
+        String mode = Env.get("MATCH_SOURCE", apiKey == null ? "mock" : "football-data");
+        boolean live = mode.equals("football-data");
+        if (!live && !mode.equals("mock")) {
+            throw new IllegalStateException("MATCH_SOURCE must be 'mock' or 'football-data'");
+        }
+        if (live && apiKey == null) {
+            throw new IllegalStateException("Set FOOTBALL_API_KEY (see config/secrets.env.example)");
+        }
+        if (args.length > 0 && args[0].equals("check-api")) {
+            if (!live) {
+                throw new IllegalStateException("check-api needs FOOTBALL_API_KEY");
+            }
+            System.exit(new FootballDataMatchSource(apiKey, clock).check(System.out) ? 0 : 1);
+        }
+        MatchSource source = live
+                ? new FootballDataMatchSource(apiKey, clock)
+                : new MockMatchSource(clock, Duration.ofMinutes(Env.getInt("KICKOFF_DELAY_MINUTES", 5)));
+        String bindAddress = Env.get("BIND_ADDRESS", "127.0.0.1");
         Server1 server = new Server1(
                 Env.get("DB_URL", "jdbc:postgresql://127.0.0.1:5433/server1"),
                 Env.get("DB_USER", "matchpredict"),
                 Env.get("DB_PASSWORD", "matchpredict"),
-                Env.get("BIND_ADDRESS", "127.0.0.1"),
+                bindAddress,
                 Env.getInt("SERVER1_PORT", 7001),
-                new MockMatchSource(clock, Duration.ofMinutes(Env.getInt("KICKOFF_DELAY_MINUTES", 5))),
+                Secrets.server(bindAddress),
+                source,
                 clock);
         server.start();
-        System.out.println("Server 1 listening on port " + server.port());
+        // With real data the schedule runs by itself; with mock data you drive it by typing.
+        boolean scheduled = Env.get("SCHEDULE", live ? "on" : "off").equals("on");
+        if (scheduled) {
+            server.startSchedule();
+        }
+        System.out.println("Server 1 listening on port " + server.port() + ", matches from " + mode
+                + ", schedule " + (scheduled ? "on" : "off"));
         System.out.println(HELP);
 
         BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
@@ -96,7 +125,7 @@ public final class Server1Main {
         return server.publishResults(results);
     }
 
-    private static void list(Server1 server) {
+    private static void list(Server1 server) throws SQLException {
         DateTimeFormatter time = DateTimeFormatter.ofPattern("HH:mm").withZone(Server1.ZONE);
         List<Match> matches = server.openMatches();
         if (matches.isEmpty()) {

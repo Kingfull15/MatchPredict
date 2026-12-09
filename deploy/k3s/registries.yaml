@@ -1,0 +1,5 @@
+# Lets k3s inside Docker pull from the registry container under the name Docker pushes to.
+mirrors:
+  "localhost:5065":
+    endpoint:
+      - "http://mpa-registry:5000"

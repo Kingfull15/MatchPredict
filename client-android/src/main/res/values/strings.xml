@@ -61,7 +61,67 @@
     <string name="create">Create</string>
     <string name="creating">Setting up your league…</string>
 
-    <string name="chat_later">Chat is coming in a later version.</string>
+    <string name="standings">Standings</string>
+    <string name="achievements">Achievements</string>
+    <string name="achievement_first_steps">First Steps</string>
+    <string name="condition_first_steps">Submit your first prediction</string>
+    <string name="achievement_bullseye">Bullseye</string>
+    <string name="condition_bullseye">First exact score</string>
+    <string name="achievement_sharpshooter">Sharpshooter</string>
+    <string name="condition_sharpshooter">5 exact scores in total</string>
+    <string name="achievement_oracle">Oracle</string>
+    <string name="condition_oracle">25 exact scores in total</string>
+    <string name="achievement_hat_trick">Hat-trick</string>
+    <string name="condition_hat_trick">3 exact scores on the same matchday</string>
+    <string name="achievement_perfect_day">Perfect Day</string>
+    <string name="condition_perfect_day">At least 1 point on every match of a matchday (minimum 3 matches)</string>
+    <string name="achievement_on_fire">On Fire</string>
+    <string name="condition_on_fire">5 matches in a row with at least 1 point</string>
+    <string name="achievement_unstoppable">Unstoppable</string>
+    <string name="condition_unstoppable">10 matches in a row with at least 1 point</string>
+    <string name="achievement_regular">Regular</string>
+    <string name="condition_regular">Predict on 7 consecutive matchdays</string>
+    <string name="achievement_veteran">Veteran</string>
+    <string name="condition_veteran">Predict 50 matches</string>
+    <string name="achievement_century">Century</string>
+    <string name="condition_century">Reach 100 points</string>
+    <string name="achievement_day_winner">Day Winner</string>
+    <string name="condition_day_winner">Highest points on a matchday (minimum 2 players)</string>
+    <string name="achievement_climber">Climber</string>
+    <string name="condition_climber">Rise 3 or more places in one matchday</string>
+    <string name="achievement_top_of_the_table">Top of the Table</string>
+    <string name="condition_top_of_the_table">Be #1 after at least 3 matchdays</string>
+    <string name="achievement_unknown">Achievement</string>
+    <string name="achievement_holder">%1$s · %2$s</string>
+    <string name="achievement_nobody">Not earned yet</string>
+
+    <string name="league_details">League details</string>
+    <string name="back">Back</string>
+    <string name="member_admin">%1$s (admin)</string>
+    <string name="kick">Kick</string>
+    <string name="make_admin">Make admin</string>
+    <string name="leave_league">Leave league</string>
+    <string name="delete_league">Delete league</string>
+    <string name="cancel">Cancel</string>
+    <string name="admin_leave_hint">To leave, first make someone else the admin.</string>
+    <string name="confirm_kick">Remove %1$s from the league? Their points and achievements are lost.</string>
+    <string name="confirm_transfer">Make %1$s the admin? You will be a normal member.</string>
+    <string name="confirm_leave">Leave %1$s? Your points and achievements are lost.</string>
+    <string name="confirm_delete">Delete %1$s for everyone? This cannot be undone.</string>
+
+    <string name="global_chat">Global chat</string>
+    <string name="global_chat_hint">Everyone using the app</string>
+    <string name="league_chat">%1$s chat</string>
+    <string name="league_chat_hint">Everyone in this league</string>
+    <string name="new_private_chat">New private chat</string>
+    <string name="no_other_members">There is nobody else in this league yet.</string>
+    <string name="live_only">Live chat: you only see messages sent while you are connected.</string>
+    <string name="message_hint">Message</string>
+    <string name="send">Send</string>
+    <string name="message_meta">%1$s · %2$s</string>
+
+    <string name="error_message">That message could not be sent.</string>
+    <string name="error_admin_leave">Make someone else the admin before leaving.</string>
 
     <string name="error_unreachable">Cannot reach the server. Retrying…</string>
     <string name="local_network_needed">Without local network access the app cannot reach a server on your network. You can allow it in the app settings.</string>
@@ -79,7 +139,7 @@
     <string name="error_unknown_code">No league has that code.</string>
     <string name="error_already_member">You are already in that league.</string>
     <string name="error_already_requested">You already asked to join that league.</string>
-    <string name="error_not_admin">That request is no longer pending.</string>
+    <string name="error_not_admin">Only the admin can do that, or the request is no longer pending.</string>
     <string name="error_not_member">You are not a member of this league.</string>
     <string name="error_locked">Too late: predictions are locked.</string>
     <string name="error_prediction">Scores must be between 0 and 99.</string>

@@ -2,6 +2,8 @@ package com.matchpredict.server2;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -48,6 +50,7 @@ public final class ProcessLeagueLauncher implements LeagueLauncher {
                 "-cp", libraryDir.resolve("*").toString(),
                 "com.matchpredict.league.LeagueServerMain");
         Map<String, String> env = builder.environment();
+        env.put("LEAGUE_TOKEN", league.token());
         env.put("LEAGUE_ID", Integer.toString(league.id()));
         env.put("LEAGUE_NAME", league.name());
         env.put("FOOTBALL_LEAGUES", String.join(",", league.competitions()));
@@ -66,6 +69,15 @@ public final class ProcessLeagueLauncher implements LeagueLauncher {
     public boolean isRunning(int leagueId) {
         Process process = processes.get(leagueId);
         return process != null && process.isAlive();
+    }
+
+    @Override
+    public boolean isPortFree(int port) {
+        try (ServerSocket probe = new ServerSocket(port, 1, InetAddress.getByName(bindAddress))) {
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     @Override

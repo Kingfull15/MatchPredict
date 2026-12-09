@@ -19,7 +19,15 @@ public final class MessageType {
     public static final String PENDING_REQUESTS = "PENDING_REQUESTS";
     public static final String DECIDE_REQUEST = "DECIDE_REQUEST";
 
+    public static final String LEAGUE_MEMBERS = "LEAGUE_MEMBERS";
+    public static final String KICK_MEMBER = "KICK_MEMBER";
+    public static final String LEAVE_LEAGUE = "LEAVE_LEAGUE";
+    public static final String TRANSFER_ADMIN = "TRANSFER_ADMIN";
+    public static final String DELETE_LEAGUE = "DELETE_LEAGUE";
+    public static final String SEND_GLOBAL = "SEND_GLOBAL";
+
     // Server 2 -> client (push)
+    public static final String GLOBAL_MESSAGE = "GLOBAL_MESSAGE";
     public static final String JOIN_REQUESTS_CHANGED = "JOIN_REQUESTS_CHANGED";
     public static final String LEAGUES_CHANGED = "LEAGUES_CHANGED";
 
@@ -28,7 +36,18 @@ public final class MessageType {
     public static final String SAVE_PREDICTIONS = "SAVE_PREDICTIONS";
     public static final String LEADERBOARD = "LEADERBOARD";
 
+    public static final String ACHIEVEMENTS = "ACHIEVEMENTS";
+    public static final String MEMBER_LIST = "MEMBER_LIST";
+    public static final String SEND_LEAGUE = "SEND_LEAGUE";
+    public static final String SEND_PRIVATE = "SEND_PRIVATE";
+    /** The private messages the server is still holding for this player. */
+    public static final String PENDING_PRIVATE = "PENDING_PRIVATE";
+    /** The player's device has stored these messages, so the server can delete them. */
+    public static final String PRIVATE_ACK = "PRIVATE_ACK";
+
     // League server -> client (push)
+    public static final String LEAGUE_MESSAGE = "LEAGUE_MESSAGE";
+    public static final String PRIVATE_MESSAGE = "PRIVATE_MESSAGE";
     public static final String DAY_CHANGED = "DAY_CHANGED";
     public static final String LEADERBOARD_CHANGED = "LEADERBOARD_CHANGED";
 
@@ -45,8 +64,10 @@ public final class MessageType {
     // Acknowledged packets: Server 1 -> Server 2 -> league server
     public static final String MATCHES = "MATCHES";
     public static final String RESULTS = "RESULTS";
-    /** Server 2 -> league server: the full member list. */
+    /** Server 2 -> league server: members to add or update. */
     public static final String MEMBERS = "MEMBERS";
+    /** Server 2 -> league server: a member left or was kicked. */
+    public static final String MEMBER_REMOVED = "MEMBER_REMOVED";
 
     private MessageType() {
     }
