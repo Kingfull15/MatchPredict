@@ -41,6 +41,10 @@
     <string name="competition_cl">Champions League</string>
     <string name="competition_pl">Premier League</string>
     <string name="competition_sa">Serie A</string>
+    <string name="competition_pd">La Liga</string>
+    <string name="competition_bl1">Bundesliga</string>
+    <string name="competition_el">Europa League</string>
+    <string name="competition_uecl">Conference League</string>
 
     <string name="create_league">Create league</string>
     <string name="your_codes">Join codes of your leagues (tap to copy)</string>

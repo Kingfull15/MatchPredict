@@ -34,8 +34,11 @@ MatchPredict is a **football score-prediction game** for groups of friends.
 
 - A user registers in the Android app and either **creates a league** or **joins** one with a
   6-character code (the league admin must approve).
-- A league follows one or more competitions: **Champions League (CL)**, **Premier League (PL)**,
-  **Serie A (SA)**.
+- A league follows one or more competitions: **Champions League (CL)**, **Europa League (EL)**,
+  **Conference League (UECL)**, **Premier League (PL)**, **La Liga (PD)**, **Bundesliga (BL1)**,
+  **Serie A (SA)**. With the football-data.org free plan, EL returns 403 (not included) and UECL
+  is not offered at all, so those two give no matches until another data source or plan is used;
+  Server 1 skips a competition that fails and still publishes the others.
 - Every morning (08:00 Europe/Skopje) the day's matches appear. Players predict the score of each
   match. All predictions **lock at the first kickoff** of the day.
 - After the games, results arrive overnight (01:00) and are scored: **3 points** for the exact

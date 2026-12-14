@@ -53,9 +53,21 @@ public final class FootballDataMatchSource implements MatchSource {
     @Override
     public List<Match> fetchMatches(LocalDate date, Collection<String> competitions) throws Exception {
         List<Match> matches = new ArrayList<>();
+        Exception failure = null;
+        int succeeded = 0;
         for (String competition : competitions) {
-            // The API filters by UTC date, so ask for the neighbouring days too.
-            for (JsonNode node : competitionMatches(competition, date.minusDays(1), date.plusDays(1))) {
+            JsonNode days;
+            try {
+                // The API filters by UTC date, so ask for the neighbouring days too.
+                days = competitionMatches(competition, date.minusDays(1), date.plusDays(1));
+            } catch (IOException e) {
+                // One competition the plan does not include must not block the others.
+                System.err.println("Skipping " + competition + ": " + e.getMessage());
+                failure = e;
+                continue;
+            }
+            succeeded++;
+            for (JsonNode node : days) {
                 String status = node.path("status").asText();
                 Instant kickoff = Instant.parse(node.path("utcDate").asText());
                 if (!LocalDate.ofInstant(kickoff, Server1.ZONE).equals(date)
@@ -70,6 +82,9 @@ public final class FootballDataMatchSource implements MatchSource {
                 match.kickoffMillis = kickoff.toEpochMilli();
                 matches.add(match);
             }
+        }
+        if (succeeded == 0 && failure != null) {
+            throw failure;
         }
         return matches;
     }
@@ -135,7 +150,7 @@ public final class FootballDataMatchSource implements MatchSource {
         }
     }
 
-    /** Reports whether the key can read each of the three competitions. */
+    /** Reports whether the key can read each of the each supported competition. */
     public boolean check(PrintStream out) {
         LocalDate today = LocalDate.ofInstant(clock.instant(), Server1.ZONE);
         boolean all = true;

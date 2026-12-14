@@ -65,6 +65,10 @@ final class Texts {
             case "CL": return context.getString(R.string.competition_cl);
             case "PL": return context.getString(R.string.competition_pl);
             case "SA": return context.getString(R.string.competition_sa);
+            case "PD": return context.getString(R.string.competition_pd);
+            case "BL1": return context.getString(R.string.competition_bl1);
+            case "EL": return context.getString(R.string.competition_el);
+            case "UECL": return context.getString(R.string.competition_uecl);
             default: return code;
         }
     }

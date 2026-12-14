@@ -29,6 +29,10 @@ public class CreateLeagueActivity extends BaseActivity {
             addIfChecked(competitions, R.id.cl, Competition.CHAMPIONS_LEAGUE);
             addIfChecked(competitions, R.id.pl, Competition.PREMIER_LEAGUE);
             addIfChecked(competitions, R.id.sa, Competition.SERIE_A);
+            addIfChecked(competitions, R.id.pd, Competition.LA_LIGA);
+            addIfChecked(competitions, R.id.bl1, Competition.BUNDESLIGA);
+            addIfChecked(competitions, R.id.el, Competition.EUROPA_LEAGUE);
+            addIfChecked(competitions, R.id.uecl, Competition.CONFERENCE_LEAGUE);
             CreateLeagueRequest request =
                     new CreateLeagueRequest(name.getText().toString(), competitions);
             model.submit(() -> repository().createLeague(request));

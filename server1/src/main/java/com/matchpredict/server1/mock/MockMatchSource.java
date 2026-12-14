@@ -24,7 +24,14 @@ public final class MockMatchSource implements MatchSource {
                     "Barcelona", "Borussia Dortmund", "Benfica"),
             Competition.PREMIER_LEAGUE, List.of("Arsenal", "Liverpool", "Manchester City", "Chelsea",
                     "Tottenham", "Newcastle"),
-            Competition.SERIE_A, List.of("Inter", "Milan", "Juventus", "Napoli", "Roma", "Lazio"));
+            Competition.SERIE_A, List.of("Inter", "Milan", "Juventus", "Napoli", "Roma", "Lazio"),
+            Competition.LA_LIGA, List.of("Real Madrid", "Barcelona", "Atletico Madrid", "Sevilla",
+                    "Valencia", "Villarreal"),
+            Competition.BUNDESLIGA, List.of("Bayern Munich", "Borussia Dortmund", "Leverkusen", "Leipzig",
+                    "Stuttgart", "Frankfurt"),
+            Competition.EUROPA_LEAGUE, List.of("Roma", "Lyon", "Porto", "Aston Villa", "Ajax", "Lazio"),
+            Competition.CONFERENCE_LEAGUE, List.of("Fiorentina", "Chelsea", "Betis", "Celtic", "Legia Warsaw",
+                    "Club Brugge"));
     private static final int MATCHES_PER_COMPETITION = 2;
 
     private final Clock clock;

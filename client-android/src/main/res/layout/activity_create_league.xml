@@ -52,6 +52,30 @@
             android:layout_height="wrap_content"
             android:text="@string/competition_sa" />
 
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/pd"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_pd" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/bl1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_bl1" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/el"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_el" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/uecl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_uecl" />
+
         </LinearLayout>
 
         <TextView
