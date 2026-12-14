@@ -11,8 +11,7 @@
 
 ## State
 
-- Branch `master`. The only commit is `4a1580d` (first prototype). **Everything since is
-  uncommitted**, including many new files. The user has not asked for a commit yet.
+- Branch `main`, everything committed and pushed to GitHub (as of 2026-12-14).
 - `.idea/gradle.xml` and `.idea/misc.xml` were already modified before this work.
 - `./gradlew test`: 48 tests, 0 failures, 1 skipped (`KubernetesIT`, which needs the cluster).
   `KubernetesIT` passed with `scripts/k8s-test.sh` during this session; the later edits did not
@@ -57,7 +56,7 @@ Covered by automated tests only: kick, leave, transfer admin.
 
 In suggested order:
 
-1. **Check the API key:** `scripts/check-api.sh`. `CL`, `PL`, `SA` should say `OK`. Then run
+1. **API key: checked 2026-12-14**, `CL`, `PL`, `SA` all `OK`. Still to do: run
    Server 1 on real data over at least one 08:00 and 01:00 cycle, and compare a match decided
    after extra time with its 90-minute score (the `regularTime` field is only tested against
    imitation responses).
@@ -68,7 +67,6 @@ In suggested order:
 4. **Two VMs:** follow `deploy/vm/README.md`. Never run. Check the k3s install flags, the
    firewall rules, and a reboot of each VM (plan section 11).
 5. **Wi-Fi setup** (guide section 6). Untested.
-6. **Commit**, when the user asks.
 
 Note: because the key is now set, `scripts/server1.sh` uses real data and the schedule by
 default. For the typed `matches` / `results` demo use `MATCH_SOURCE=mock scripts/server1.sh`.
