@@ -158,13 +158,7 @@ class LeagueStoreTest {
     }
 
     private static ChatMessage message(String id, int from, int to) {
-        ChatMessage message = new ChatMessage();
-        message.id = id;
-        message.fromUserId = from;
-        message.fromName = "sender";
-        message.toUserId = to;
-        message.text = "hi";
-        return message;
+        return new ChatMessage(id, from, "sender", to, "hi", 0);
     }
 
     private void save(int user, long now, Prediction... predictions) throws Exception {

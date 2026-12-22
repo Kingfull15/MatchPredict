@@ -93,7 +93,7 @@ public class ChatFragment extends Fragment {
         add(getString(R.string.league_chat, league.name), getString(R.string.league_chat_hint),
                 ChatKey.league(league.id), league, "");
         for (PrivateChat chat : shownPrivate) {
-            add(chat.peerName, chat.text, ChatKey.privateChat(league.id, chat.peerId()), league, chat.peerName);
+            add(chat.getPeerName(), chat.getText(), ChatKey.privateChat(league.id, chat.peerId()), league, chat.getPeerName());
         }
     }
 

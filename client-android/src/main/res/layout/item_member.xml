@@ -20,7 +20,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/kick"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Widget.MatchPredict.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
@@ -28,7 +28,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/make_admin"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+            style="@style/Widget.MatchPredict.OutlinedButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/make_admin" />

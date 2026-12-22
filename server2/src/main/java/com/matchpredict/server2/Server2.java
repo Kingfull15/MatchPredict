@@ -297,16 +297,12 @@ public final class Server2 implements Closeable {
 
     /** Global chat is live only: nothing is stored, and only connected users see it. */
     private ChatMessage sendGlobal(Member user, ChatMessage request) throws ServiceException {
-        String text = ChatRules.clean(request.text);
-        if (text == null || !ChatRules.validId(request.id)) {
+        String text = ChatRules.clean(request.getText());
+        if (text == null || !ChatRules.validId(request.getId())) {
             throw new ServiceException(ErrorCode.INVALID_MESSAGE, "Invalid message");
         }
-        ChatMessage chat = new ChatMessage();
-        chat.id = request.id;
-        chat.fromUserId = user.userId;
-        chat.fromName = user.username;
-        chat.text = text;
-        chat.sentAtMillis = System.currentTimeMillis();
+        ChatMessage chat = new ChatMessage(request.getId(), user.userId, user.username, 0, text,
+                System.currentTimeMillis());
         broadcaster.execute(() -> {
             for (Connection connection : server.connections()) {
                 if (connection.attachment() instanceof ClientSession) {

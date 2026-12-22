@@ -371,12 +371,12 @@ final class LeagueStore implements Closeable {
 
     /** Stores a message until the recipient has it. Sending the same id again changes nothing. */
     synchronized void holdMessage(ChatMessage message) throws SQLException, ServiceException {
-        if (!isMember(message.fromUserId) || !isMember(message.toUserId)) {
+        if (!isMember(message.getFromUserId()) || !isMember(message.getToUserId())) {
             throw new ServiceException(ErrorCode.NOT_MEMBER, "Both players must be members");
         }
         try (PreparedStatement query = prepare(
                 "SELECT count(*) FROM private_messages WHERE from_user = ? AND to_user = ?",
-                message.fromUserId, message.toUserId);
+                message.getFromUserId(), message.getToUserId());
              ResultSet row = query.executeQuery()) {
             row.next();
             if (row.getInt(1) >= MAX_HELD) {
@@ -386,8 +386,8 @@ final class LeagueStore implements Closeable {
         update("INSERT INTO private_messages (id, from_user, from_name, to_user, body, sent_at) "
                         + "SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS "
                         + "(SELECT 1 FROM private_messages WHERE from_user = ? AND id = ?)",
-                message.id, message.fromUserId, message.fromName, message.toUserId, message.text,
-                message.sentAtMillis, message.fromUserId, message.id);
+                message.getId(), message.getFromUserId(), message.getFromName(), message.getToUserId(),
+                message.getText(), message.getSentAtMillis(), message.getFromUserId(), message.getId());
     }
 
     synchronized List<ChatMessage> heldFor(int userId) throws SQLException {
@@ -396,14 +396,8 @@ final class LeagueStore implements Closeable {
                 "SELECT * FROM private_messages WHERE to_user = ? ORDER BY seq LIMIT ?", userId, PAGE);
              ResultSet row = query.executeQuery()) {
             while (row.next()) {
-                ChatMessage message = new ChatMessage();
-                message.id = row.getString("id");
-                message.fromUserId = row.getInt("from_user");
-                message.fromName = row.getString("from_name");
-                message.toUserId = userId;
-                message.text = row.getString("body");
-                message.sentAtMillis = row.getLong("sent_at");
-                messages.add(message);
+                messages.add(new ChatMessage(row.getString("id"), row.getInt("from_user"),
+                        row.getString("from_name"), userId, row.getString("body"), row.getLong("sent_at")));
             }
         }
         return messages;

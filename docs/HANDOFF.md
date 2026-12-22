@@ -1,5 +1,33 @@
 # Handoff, 2026-12-02
 
+## Latest: two-VM test, 2026-12-21
+
+This section is newer than the rest of the file and replaces it where they disagree.
+
+**Setup:** VirtualBox VMs `VM-A` (Server 1) and `VM-B` (Server 2, k3s), set up with
+[`VM_TEST_GUIDE.md`](VM_TEST_GUIDE.md), addresses from DHCP, both bridged to the PC's Wi-Fi card
+(`wlp3s0`), Promiscuous Mode *Allow All*. Server 2 connected to Server 1 and listened on 7000.
+
+**Open problem:** the phone cannot reach VM-B (`Host unreachable`), while the PC can. The app did
+connect once, then failed after logging out. The phone got no ARP reply for the VMs. The likely
+cause, not proven, is Wi-Fi bridging on the hotspot; promiscuous mode did not fix it. The user
+wants the phone to connect **directly** to VM-B (no port forwarding through the PC).
+
+**Next to try:**
+1. Make the app phone the hotspot (needs mobile data), connect the PC to it, restart the VMs,
+   run `scripts/vm-set-ip.sh` on VM-B and type VM-B's address into the app.
+2. Or cable the PC to a router, bridge the VMs to `enp2s0`, phone on that router's Wi-Fi.
+3. Or give VM-B its own USB Wi-Fi or Ethernet adapter.
+
+After a subnet change, also allow the new subnet to port 7001 in VM-A's firewall (guide 9.1).
+
+**Changed, not committed:** *Server address (testing)* field on the login screen of debug builds,
+`scripts/vm-set-ip.sh`, DHCP instructions in `VM_TEST_GUIDE.md`. The app builds and the field
+saves the address; `vm-set-ip.sh` has not been confirmed to work on a VM. The working tree also
+holds earlier uncommitted changes. `deploy/vm/README.md` still says the VMs need fixed addresses.
+A backup from before these changes is `../MatchPredict-backup-20261221-1401.tar.gz` (contains
+secrets; do not share).
+
 ## Where to start
 
 | Read | For |

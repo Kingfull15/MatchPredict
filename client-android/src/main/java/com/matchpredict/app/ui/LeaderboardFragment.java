@@ -108,7 +108,7 @@ public class LeaderboardFragment extends Fragment {
         TextView list = row.findViewById(R.id.holders);
         list.setText(entry.holders.isEmpty() ? getString(R.string.achievement_nobody) : holders.toString());
         list.setTextColor(ContextCompat.getColor(requireContext(),
-                entry.holders.isEmpty() ? R.color.text_secondary : R.color.primary));
+                entry.holders.isEmpty() ? R.color.text_secondary : R.color.text));
         parent.addView(row);
     }
 

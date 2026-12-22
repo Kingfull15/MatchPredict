@@ -362,7 +362,7 @@ class EndToEndTest {
         Session benSession = register(ben, "ben");
         ana.request(MessageType.SEND_GLOBAL, message("g1", 0, " hello all "), TIMEOUT);
         await(() -> global.size() == 1);
-        assertEquals("ana: hello all", global.get(0).fromName + ": " + global.get(0).text);
+        assertEquals("ana: hello all", global.get(0).getFromName() + ": " + global.get(0).getText());
 
         LeagueInfo league = create(ana, "Talkers", "PL");
         join(ana, ben, league);
@@ -378,11 +378,11 @@ class EndToEndTest {
         Connection benLeague = listening(league.port, MessageType.LEAGUE_MESSAGE, room);
         authWhenReady(benLeague, benSession);
         ChatMessageList held = benLeague.request(MessageType.PENDING_PRIVATE, null, ChatMessageList.class, TIMEOUT);
-        assertEquals("psst", held.messages.get(0).text);
-        assertEquals(anaSession.userId, held.messages.get(0).fromUserId);
+        assertEquals("psst", held.getMessages().get(0).getText());
+        assertEquals(anaSession.userId, held.getMessages().get(0).getFromUserId());
         benLeague.request(MessageType.PRIVATE_ACK, new IdList(List.of("p1")), TIMEOUT);
         assertTrue(benLeague.request(MessageType.PENDING_PRIVATE, null, ChatMessageList.class, TIMEOUT)
-                .messages.isEmpty());
+                .getMessages().isEmpty());
 
         Connection anaAgain = enterWhenReady(league, anaSession);
         anaAgain.request(MessageType.SEND_LEAGUE, message("l1", 0, "match day!"), TIMEOUT);
@@ -446,11 +446,7 @@ class EndToEndTest {
     }
 
     private static ChatMessage message(String id, int to, String text) {
-        ChatMessage message = new ChatMessage();
-        message.id = id;
-        message.toUserId = to;
-        message.text = text;
-        return message;
+        return ChatMessage.request(id, to, text);
     }
 
     private interface Call {

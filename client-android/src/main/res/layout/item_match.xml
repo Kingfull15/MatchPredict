@@ -63,7 +63,7 @@
         android:layout_height="wrap_content"
         android:gravity="center"
         android:paddingTop="6dp"
-        android:textColor="@color/primary"
+        android:textColor="@color/text"
         android:textStyle="bold"
         android:visibility="gone" />
 

@@ -174,11 +174,11 @@ public class ConversationActivity extends BaseActivity {
         public void onBindViewHolder(@NonNull Row row, int position) {
             StoredMessage message = messages.get(position);
             View view = row.itemView;
-            boolean mine = message.fromUserId == me;
-            String time = TIME.format(Instant.ofEpochMilli(message.sentAtMillis));
+            boolean mine = message.getFromUserId() == me;
+            String time = TIME.format(Instant.ofEpochMilli(message.getSentAtMillis()));
             ((TextView) view.findViewById(R.id.meta)).setText(
-                    view.getContext().getString(R.string.message_meta, message.fromName, time));
-            ((TextView) view.findViewById(R.id.text)).setText(message.text);
+                    view.getContext().getString(R.string.message_meta, message.getFromName(), time));
+            ((TextView) view.findViewById(R.id.text)).setText(message.getText());
             view.setBackgroundColor(mine ? ContextCompat.getColor(view.getContext(), R.color.highlight) : 0);
         }
 

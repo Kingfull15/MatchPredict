@@ -16,6 +16,21 @@
             style="@style/ScreenTitle"
             android:gravity="center"
             android:text="@string/app_name" />
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/server_layout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:hint="@string/server_address"
+            android:visibility="gone">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/server"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textUri" />
+        </com.google.android.material.textfield.TextInputLayout>
         <com.google.android.material.textfield.TextInputLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -67,7 +82,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/other"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.MatchPredict.TextButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/go_to_register" />

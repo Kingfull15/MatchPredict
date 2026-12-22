@@ -137,24 +137,21 @@ public final class LeagueServer implements Closeable {
                 return list;
             }
             case MessageType.SEND_LEAGUE: {
-                ChatMessage chat = outgoing(member, Json.read(message.payload, ChatMessage.class));
-                chat.toUserId = 0;
+                ChatMessage chat = outgoing(member, Json.read(message.payload, ChatMessage.class), false);
                 push(0, MessageType.LEAGUE_MESSAGE, chat);
                 return chat;
             }
             case MessageType.SEND_PRIVATE: {
-                ChatMessage chat = outgoing(member, Json.read(message.payload, ChatMessage.class));
-                if (chat.toUserId <= 0 || chat.toUserId == member.userId) {
+                ChatMessage chat = outgoing(member, Json.read(message.payload, ChatMessage.class), true);
+                if (chat.getToUserId() <= 0 || chat.getToUserId() == member.userId) {
                     throw new ServiceException(ErrorCode.INVALID_MESSAGE, "Choose another member");
                 }
                 store.holdMessage(chat);
-                push(chat.toUserId, MessageType.PRIVATE_MESSAGE, chat);
+                push(chat.getToUserId(), MessageType.PRIVATE_MESSAGE, chat);
                 return chat;
             }
             case MessageType.PENDING_PRIVATE: {
-                ChatMessageList list = new ChatMessageList();
-                list.messages = store.heldFor(member.userId);
-                return list;
+                return new ChatMessageList(store.heldFor(member.userId));
             }
             case MessageType.PRIVATE_ACK:
                 store.delivered(member.userId, Json.read(message.payload, IdList.class).ids);
@@ -185,19 +182,14 @@ public final class LeagueServer implements Closeable {
     }
 
     /** A message as the server vouches for it: the sender and time are never the client's word. */
-    private ChatMessage outgoing(Member sender, ChatMessage request) throws ServiceException {
-        String text = ChatRules.clean(request.text);
-        if (text == null || !ChatRules.validId(request.id)) {
+    private ChatMessage outgoing(Member sender, ChatMessage request, boolean isPrivate)
+            throws ServiceException {
+        String text = ChatRules.clean(request.getText());
+        if (text == null || !ChatRules.validId(request.getId())) {
             throw new ServiceException(ErrorCode.INVALID_MESSAGE, "Invalid message");
         }
-        ChatMessage chat = new ChatMessage();
-        chat.id = request.id;
-        chat.fromUserId = sender.userId;
-        chat.fromName = sender.username;
-        chat.toUserId = request.toUserId;
-        chat.text = text;
-        chat.sentAtMillis = clock.millis();
-        return chat;
+        return new ChatMessage(request.getId(), sender.userId, sender.username,
+                isPrivate ? request.getToUserId() : 0, text, clock.millis());
     }
 
     /** Sends to one player's connections, or to everybody when the user id is 0. */

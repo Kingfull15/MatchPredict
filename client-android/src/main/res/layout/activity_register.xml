@@ -79,7 +79,7 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/other"
-            style="@style/Widget.Material3.Button.TextButton"
+            style="@style/Widget.MatchPredict.TextButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/go_to_login" />

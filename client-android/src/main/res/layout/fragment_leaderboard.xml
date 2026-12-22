@@ -34,7 +34,10 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:background="@color/background">
+        android:background="@android:color/transparent"
+        app:tabIndicatorColor="@color/accent"
+        app:tabSelectedTextColor="@color/text"
+        app:tabTextColor="@color/text_secondary">
 
         <com.google.android.material.tabs.TabItem
             android:layout_width="wrap_content"

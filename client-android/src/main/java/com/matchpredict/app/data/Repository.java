@@ -70,7 +70,7 @@ public class Repository {
 
     private final TokenStore tokens;
     private final ChatDao chats;
-    private final String host;
+    private volatile String host;
     private final int port;
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -124,6 +124,15 @@ public class Repository {
                 main.post(() -> callback.onDone(null, e));
             }
         });
+    }
+
+    public String serverHost() {
+        return host;
+    }
+
+    /** Only for the login and register screens: nothing is connected while logged out. */
+    public void setServerHost(String host) {
+        this.host = host;
     }
 
     // ---- accounts ----
@@ -317,10 +326,7 @@ public class Repository {
      * @param peerName the other person's name in a private chat
      */
     public Void send(ChatKey chat, LeagueInfo league, String peerName, String id, String text) throws Exception {
-        ChatMessage message = new ChatMessage();
-        message.id = id;
-        message.toUserId = chat.peerId;
-        message.text = text;
+        ChatMessage message = ChatMessage.request(id, chat.peerId, text);
         Connection connection = chat.isGlobal() ? server2() : league(league);
         String type = chat.isGlobal() ? MessageType.SEND_GLOBAL
                 : chat.isPrivate() ? MessageType.SEND_PRIVATE : MessageType.SEND_LEAGUE;
@@ -333,16 +339,8 @@ public class Repository {
         if (owner == 0) {
             return;
         }
-        StoredMessage stored = new StoredMessage();
-        stored.owner = owner;
-        stored.chat = chat.value();
-        stored.fromUserId = message.fromUserId;
-        stored.id = message.id;
-        stored.fromName = message.fromName;
-        stored.peerName = peerName;
-        stored.text = message.text;
-        stored.sentAtMillis = message.sentAtMillis;
-        chats.add(stored);
+        chats.add(new StoredMessage(owner, chat.value(), message.getFromUserId(), message.getId(),
+                message.getFromName(), peerName, message.getText(), message.getSentAtMillis()));
     }
 
     /** Saves a private message first and only then lets the server delete its copy. */
@@ -353,8 +351,8 @@ public class Repository {
         }
         List<String> ids = new ArrayList<>();
         for (ChatMessage message : messages) {
-            store(ChatKey.privateChat(leagueId, message.fromUserId), message.fromName, message);
-            ids.add(message.id);
+            store(ChatKey.privateChat(leagueId, message.getFromUserId()), message.getFromName(), message);
+            ids.add(message.getId());
         }
         connection.request(MessageType.PRIVATE_ACK, new IdList(ids), TIMEOUT_MS);
     }
@@ -365,10 +363,10 @@ public class Repository {
             ChatMessageList held;
             do {
                 held = connection.request(MessageType.PENDING_PRIVATE, null, ChatMessageList.class, TIMEOUT_MS);
-                if (!held.messages.isEmpty()) {
-                    receivePrivate(connection, leagueId, held.messages);
+                if (!held.getMessages().isEmpty()) {
+                    receivePrivate(connection, leagueId, held.getMessages());
                 }
-            } while (!held.messages.isEmpty());
+            } while (!held.getMessages().isEmpty());
         } catch (IOException | ServiceException | RuntimeException e) {
             Log.w(TAG, "Could not fetch private messages of league " + leagueId, e);
         }
