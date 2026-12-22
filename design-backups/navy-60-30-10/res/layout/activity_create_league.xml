@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            style="@style/ScreenTitle"
+            android:text="@string/create_league" />
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:hint="@string/league_name">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:inputType="textCapWords" />
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <LinearLayout
+            style="@style/Area"
+            android:layout_marginTop="24dp">
+
+            <TextView
+                style="@style/AreaTitle"
+                android:text="@string/football_leagues" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/cl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_cl" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/pl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_pl" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/sa"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_sa" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/pd"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_pd" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/bl1"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_bl1" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/el"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_el" />
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/uecl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/competition_uecl" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/error"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:textColor="@color/error"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/creating"
+            style="@style/EmptyText"
+            android:text="@string/creating"
+            android:visibility="gone" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:indeterminate="true"
+            android:visibility="invisible" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/submit"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="24dp"
+            android:minWidth="160dp"
+            android:text="@string/create" />
+    </LinearLayout>
+</ScrollView>
