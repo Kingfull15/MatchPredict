@@ -6,7 +6,6 @@ import com.matchpredict.common.dto.Member;
 import com.matchpredict.common.dto.MemberList;
 import com.matchpredict.common.dto.ResultsPacket;
 import com.matchpredict.common.dto.SavePredictionsRequest;
-import com.matchpredict.common.dto.LeagueRef;
 import com.matchpredict.common.dto.TokenRequest;
 import com.matchpredict.common.dto.ValidateTokenRequest;
 import com.matchpredict.common.net.Connection;
@@ -131,11 +130,6 @@ public final class LeagueServer implements Closeable {
                 return leaderboard;
             case MessageType.ACHIEVEMENTS:
                 return store.achievements();
-            case MessageType.MEMBER_LIST: {
-                MemberList list = new MemberList();
-                list.members = store.members();
-                return list;
-            }
             case MessageType.SEND_LEAGUE: {
                 ChatMessage chat = outgoing(member, Json.read(message.payload, ChatMessage.class), false);
                 push(0, MessageType.LEAGUE_MESSAGE, chat);

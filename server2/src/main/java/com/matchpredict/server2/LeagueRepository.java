@@ -168,11 +168,10 @@ final class LeagueRepository {
         return sql.list(row -> {
             PendingRequest request = new PendingRequest();
             request.id = row.getLong(1);
-            request.leagueId = row.getInt(2);
-            request.leagueName = row.getString(3);
-            request.username = row.getString(4);
+            request.leagueName = row.getString(2);
+            request.username = row.getString(3);
             return request;
-        }, "SELECT r.id, l.id, l.name, u.username FROM join_requests r "
+        }, "SELECT r.id, l.name, u.username FROM join_requests r "
                 + "JOIN leagues l ON l.id = r.league_id JOIN users u ON u.id = r.user_id "
                 + "WHERE l.admin_user_id = ? AND l.status = 'ACTIVE' AND r.status = 'PENDING' ORDER BY r.id", adminId);
     }

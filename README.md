@@ -5,6 +5,8 @@ length-prefixed JSON over raw TCP. The full design is in
 [`docs/Final_Plan_Football_Prediction_System.md`](docs/Final_Plan_Football_Prediction_System.md).
 
 **Step-by-step setup, including a real Android phone:** [`docs/SETUP_GUIDE.md`](docs/SETUP_GUIDE.md).
+**How it works:** [`docs/SYSTEM_OVERVIEW.md`](docs/SYSTEM_OVERVIEW.md); **what each file is for:**
+[`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md); **current state:** [`docs/HANDOFF.md`](docs/HANDOFF.md).
 
 ## Modules
 
@@ -18,7 +20,8 @@ length-prefixed JSON over raw TCP. The full design is in
 
 ## Requirements
 
-JDK 21, Docker, the Android SDK (path in `local.properties`) and an emulator.
+JDK 21, Docker, the Android SDK (path in `local.properties`) and an emulator or a phone
+(Android 8.0 or newer).
 
 ## Run it
 
@@ -40,7 +43,8 @@ scripts/k8s-down.sh        # stop them (data is kept)
 Do not switch an existing database between processes and k3s: leagues keep their port and
 data in one of the two. Run `scripts/reset.sh` first.
 
-For two real machines see [`deploy/vm/README.md`](deploy/vm/README.md).
+For two machines see [`docs/VM_TEST_GUIDE.md`](docs/VM_TEST_GUIDE.md) (testing on VMs, step by step) or
+[`deploy/vm/README.md`](deploy/vm/README.md) (fixed addresses).
 
 ## Real match data
 
@@ -48,7 +52,7 @@ The first script run creates `config/secrets.env` (git-ignored). Put your footba
 key after `FOOTBALL_API_KEY=`, then:
 
 ```sh
-scripts/check-api.sh                    # can the key read CL, PL and SA?
+scripts/check-api.sh                    # which competitions can the key read?
 scripts/server1.sh                      # real data, on the schedule below
 MATCH_SOURCE=mock scripts/server1.sh    # back to mock data for a demo
 ```
@@ -58,6 +62,8 @@ With real data Server 1 fetches matches at **08:00** and results at **01:00** th
 voided. Jobs missed while it was off are caught up when it starts.
 
 ## Demo walkthrough (mock data)
+
+Start Server 1 with `MATCH_SOURCE=mock scripts/server1.sh`.
 
 1. In the app, register **ana**. In the League tab create a league and note its join code.
 2. Log out (bottom of the League tab), register **ben**, and join with the code.
@@ -99,7 +105,9 @@ Servers read environment variables; the scripts load `config/secrets.env`.
 
 **Real phone on the same network:** start Server 2 with `BIND_ADDRESS=0.0.0.0 PUBLIC_HOST=<PC IP>`
 (with k3s also run `NODE_BIND=0.0.0.0 scripts/k8s-up.sh` on a fresh cluster) and build the app
-with `./gradlew :client-android:installDebug -PserverHost=<PC IP>`. Only on a network you trust.
+with `./gradlew :client-android:installDebug -PserverHost=<PC IP>`. Debug builds can also change the
+address on the login screen. The network that worked in testing is the phone's own hotspot, with the
+PC connected to it. Only on a network you trust.
 
 ## Rules the plan left open
 

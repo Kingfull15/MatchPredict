@@ -1,9 +1,10 @@
 # Deploying on two VMs
 
-These steps have **not been run on real VMs**. The same parts were tested with k3s and the
+Set up once on two VirtualBox VMs (2026-12-21): the app works when the PC is on
+the test phone's own hotspot (see `docs/HANDOFF.md`). The same parts were tested with k3s and the
 registry running in Docker on one PC (`scripts/k8s-up.sh`).
 
-Both VMs need fixed IPs, Ubuntu or similar, JDK 21, Docker with the compose plugin, a
+Both VMs need fixed IPs (for testing on DHCP see `docs/VM_TEST_GUIDE.md`), Ubuntu or similar, JDK 21, Docker with the compose plugin, a
 `matchpredict` user in the `docker` group, and this repository in `/opt/matchpredict`
 owned by that user. The servers build without the Android SDK.
 
@@ -16,7 +17,7 @@ On **both**, create `config/secrets.env` from `config/secrets.env.example`, with
 cd /opt/matchpredict
 cp deploy/vm/server1.env.example config/server1.env     # edit the address
 # put FOOTBALL_API_KEY in config/secrets.env
-scripts/check-api.sh                                    # all three competitions should say OK
+scripts/check-api.sh                                    # EL and UECL fail on the free plan; the rest should say OK
 docker compose up -d --wait server1-db
 ./gradlew :server1:installDist
 sudo cp deploy/vm/server1.service /etc/systemd/system/matchpredict-server1.service
@@ -64,7 +65,10 @@ passwords in `docker-compose.yml` and set `DB_PASSWORD` to match before real use
 ./gradlew :client-android:installDebug -PserverHost=<VM-B IP>
 ```
 
+Debug builds remember the address in **Server address (testing)** on the login screen; check it there
+if the app cannot connect.
+
 ## Check after installing
 
-Reboot each VM once: `systemctl status matchpredict-server*` should show the services running,
+Reboot each VM once (this worked on the test VMs): `systemctl status matchpredict-server*` should show the services running,
 and existing leagues should keep their standings.

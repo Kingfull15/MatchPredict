@@ -7,7 +7,7 @@ import com.matchpredict.common.dto.LeagueInfo;
 
 import java.util.List;
 
-/** The league dropdown shared by the Leaderboard and Predict tabs. */
+/** The league dropdown shared by the Leaderboard, Predict and Chat tabs. */
 final class LeaguePicker {
     private LeaguePicker() {
     }

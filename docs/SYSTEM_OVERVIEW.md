@@ -3,7 +3,7 @@
 A guided tour of every part of the distributed system: what each program does, how they talk to
 each other, where data lives, and what happens step by step in the main scenarios.
 
-It describes the code as it is in the working tree (including changes not yet committed). For the
+It describes the code as it is in the working tree. For the
 original design decisions see [`Final_Plan_Football_Prediction_System.md`](Final_Plan_Football_Prediction_System.md);
 for running it see [`SETUP_GUIDE.md`](SETUP_GUIDE.md); for project state see [`HANDOFF.md`](HANDOFF.md).
 
@@ -203,7 +203,7 @@ Supporting classes:
 | Replies | `RESPONSE`, `ERROR`, `ACK` |
 | **App → Server 2** | `REGISTER`, `LOGIN`, `AUTH`, `LOGOUT`, `CREATE_LEAGUE`, `JOIN_LEAGUE`, `MY_LEAGUES`, `PENDING_REQUESTS`, `DECIDE_REQUEST`, `LEAGUE_MEMBERS`, `KICK_MEMBER`, `LEAVE_LEAGUE`, `TRANSFER_ADMIN`, `DELETE_LEAGUE`, `SEND_GLOBAL` |
 | **Server 2 → app** (push) | `GLOBAL_MESSAGE`, `JOIN_REQUESTS_CHANGED`, `LEAGUES_CHANGED` |
-| **App → league server** | `AUTH`, `GET_DAY`, `SAVE_PREDICTIONS`, `LEADERBOARD`, `ACHIEVEMENTS`, `MEMBER_LIST`, `SEND_LEAGUE`, `SEND_PRIVATE`, `PENDING_PRIVATE`, `PRIVATE_ACK` |
+| **App → league server** | `AUTH`, `GET_DAY`, `SAVE_PREDICTIONS`, `LEADERBOARD`, `ACHIEVEMENTS`, `SEND_LEAGUE`, `SEND_PRIVATE`, `PENDING_PRIVATE`, `PRIVATE_ACK` |
 | **League server → app** (push) | `LEAGUE_MESSAGE`, `PRIVATE_MESSAGE`, `DAY_CHANGED`, `LEADERBOARD_CHANGED` |
 | **Server 2 → Server 1** | `SERVER2_HELLO`, `ADD_LEAGUE`, `REMOVE_LEAGUE`, `SEND_TODAY` |
 | **Server 1 → Server 2** (packets) | `MATCHES`, `RESULTS` |
@@ -220,7 +220,8 @@ Machine-readable strings. The app maps each to a localizable text in `strings.xm
 
 ### 4.6 The DTOs (`dto/`)
 
-Plain public-field classes that become the JSON payloads. Grouped by purpose:
+Plain public-field classes that become the JSON payloads (`ChatMessage` and `ChatMessageList` are
+instead immutable, with getters). Grouped by purpose:
 
 | Area | Classes |
 |---|---|
@@ -235,7 +236,7 @@ Plain public-field classes that become the JSON payloads. Grouped by purpose:
 
 | File | Content |
 |---|---|
-| `protocol/Competition.java` | The three codes `CL`, `PL`, `SA` |
+| `protocol/Competition.java` | The seven codes `CL`, `EL`, `UECL`, `PL`, `PD`, `BL1`, `SA` |
 | `protocol/Achievement.java` | The 14 achievement codes, in display order |
 | `protocol/ChatRules.java` | Max message length 1000, max id length 64, `clean(text)` trims and validates |
 | `config/Env.java` | Read environment variables with defaults (`get`, `getInt`, `require`) |
@@ -334,7 +335,7 @@ the ACK is the row deleted. If Server 2 is down, packets simply stay queued.
 
 ### 5.7 `FootballDataMatchSource` (real data)
 
-- Calls `https://api.football-data.org/v4/competitions/{CL|PL|SA}/matches?dateFrom=..&dateTo=..`
+- Calls `https://api.football-data.org/v4/competitions/{code}/matches?dateFrom=..&dateTo=..`
   with the `X-Auth-Token` header.
 - The API filters by **UTC** date, so it asks for the day before and after and then keeps only
   matches whose kickoff falls on the target date **in Europe/Skopje**. Cancelled and postponed
@@ -633,7 +634,6 @@ processing is **exactly-once in effect**.
 | `SAVE_PREDICTIONS` | Validate and store predictions; reply with the fresh `DayView` |
 | `LEADERBOARD` | Ranked entries |
 | `ACHIEVEMENTS` | All 14 achievements with their holders and dates |
-| `MEMBER_LIST` | Members of the league |
 | `SEND_LEAGUE` | League chat: broadcast `LEAGUE_MESSAGE` to all connected members |
 | `SEND_PRIVATE` | Hold the message and push `PRIVATE_MESSAGE` to the recipient if online |
 | `PENDING_PRIVATE` | The held private messages for me (pages of 100) |
@@ -742,7 +742,10 @@ this league are all deleted.
 `client-android/`, package `com.matchpredict.app`. `minSdk 26`, `compileSdk/targetSdk 37`. The
 server address is baked in at build time: `SERVER_HOST` (default `10.0.2.2`, the host PC as seen
 from the emulator) and `SERVER_PORT` (default 7000); override with
-`-PserverHost=<ip>`. All user-visible text is in `res/values/strings.xml` and colours/fonts in
+`-PserverHost=<ip>`. **Debug builds** also show a *Server address (testing)* field on the login
+screen: the address typed there is remembered, also across new builds, and wins over the built-in
+one; emptying the field goes back to the built-in address. All user-visible text is in
+`res/values/strings.xml` and the "glass" design (dark navy, translucent panels, yellow accent) in
 `themes.xml` / `colors.xml`.
 
 ### 8.1 Layers
@@ -796,12 +799,12 @@ from the emulator) and `SERVER_PORT` (default 7000); override with
 
 | Screen | What it shows / does |
 |---|---|
-| `LoginActivity`, `RegisterActivity` | Forms using `SubmitViewModel` (shows busy state, survives rotation, maps errors to texts) |
+| `LoginActivity`, `RegisterActivity` | Forms using `SubmitViewModel` (shows busy state, survives rotation, maps errors to texts). In debug builds the login form also has the server address field |
 | `MainActivity` | The shell: content area and a **bottom navigation** with four tabs. Redirects to login if there's no session. Default tab: Leaderboard. Tells the ViewModel when the app is visible, and asks for the Android 17 *local network* permission if needed |
 | `LeaderboardFragment` | League dropdown and two sub-tabs: **Standings** (ranked list) and **Achievements** (each with holders and dates) |
 | `PredictFragment` | Today's matches, score inputs, a **countdown to the lock** computed from the **server's** clock, Save button. After the lock: fields become read-only and **other players' predictions** appear. After scoring: results shown. Typed-but-unsaved scores are kept as drafts in the ViewModel |
 | `LeagueFragment` | Your leagues (with the join code for ones you admin), the inline **Join** field (code + button), the admin's **pending join requests** (accept/decline), **Create league** and **Log out** |
-| `CreateLeagueActivity` | League name + competition checkboxes (CL/PL/SA) |
+| `CreateLeagueActivity` | League name + competition checkboxes (all seven) |
 | `LeagueDetailsActivity` | The gear screen: members; admin can **kick** or **make admin** (with confirmation); everyone can **leave**, admin can **delete** the league |
 | `ChatFragment` | League dropdown and a list: Global chat, the league's chat, and your private conversations; button to start a new private chat (member picker) |
 | `ConversationActivity` | One chat: message history from Room, input box, send. Keeps (re)connecting every 5 s while it is open |
@@ -977,7 +980,10 @@ Android app                     ──  scripts/install-app.sh
 | `scripts/k8s-test.sh` | Runs `KubernetesIT` against the real cluster |
 | `scripts/install-app.sh` | Builds the debug APK, installs it on the emulator/phone and starts it |
 | `scripts/phone-usb.sh` | For a real phone on USB: `adb reverse` for Server 2's port and all league ports, then installs with `serverHost=127.0.0.1` |
-| `scripts/check-api.sh` | Checks the football-data.org key against CL, PL, SA |
+| `scripts/lan.sh server1\|server2\|app` | Runs Server 1, Server 2 or the app build addressed by this PC's LAN IP, to test with a phone on the same network |
+| `scripts/vm-set-ip.sh` | On VM-B, after a DHCP address change: updates `config/server2.env` and restarts Server 2 (and k3s and the league pods if VM-B's own address changed) |
+| `scripts/check-api.sh` | Checks the football-data.org key against all seven competitions |
+| `scripts/restore-design.sh <name>` | Puts back a saved app design from `design-backups/` (read that folder's README first) |
 | `scripts/reset.sh` | **Deletes everything** (databases, league data, k3s) after a confirmation |
 
 Do not switch an existing database between process mode and k3s mode: a league's port and data
@@ -1001,18 +1007,21 @@ are bound to one of the two. Reset first.
   and 7000 from the pod network `10.42.0.0/16`. Databases and the registry listen on localhost.
 - After changing the league server: rebuild and push the base image, restart Server 2 (it re-applies
   every league's Deployment).
-- **Status:** never run on real VMs; only the k3s-in-Docker equivalent has been tested.
+- **Status:** set up on two VirtualBox VMs on 2026-12-21. The app works with a real phone when the
+  PC is on that phone's own hotspot; on an earlier Wi-Fi hotspot the phone could not reach VM-B
+  (see [`HANDOFF.md`](HANDOFF.md)). Restarting the VMs and
+  `scripts/vm-set-ip.sh` work too.
 
 ---
 
 ## 13. Tests
 
 `./gradlew build` runs everything (unit + end-to-end tests that need Docker, plus the debug APK).
-Per HANDOFF: 48 tests, 0 failures, 1 skipped (`KubernetesIT`, needs `scripts/k8s-up.sh`).
+On 2026-12-22: 52 tests, 0 failures, 1 skipped (`KubernetesIT`, needs `scripts/k8s-up.sh`).
 
 | Test | Covers |
 |---|---|
-| `common`: `FrameCodecTest`, `ConnectionTest` | Framing limits; requests, packets and pushes over a real connection |
+| `common`: `FrameCodecTest`, `ConnectionTest`, `ChatMessageTest` | Framing limits; requests, packets and pushes over a real connection; the chat message's JSON format and immutability |
 | `league-server`: `ScoringRuleTest`, `RankingTest`, `AchievementRulesTest` | Points, shared ranks, every achievement's edge cases |
 | `league-server`: `LeagueStoreTest` | Opening days, locking, scoring, duplicate packets, member removal, private messages, hidden predictions |
 | `server1`: `ScheduleTest` | The 08:00 / 01:00 / 06:00 schedule, retries, catch-up after downtime (with a fake clock) |
@@ -1074,9 +1083,10 @@ From the handoff and from reading the code:
 - **Deleted leagues' images** remain in the local registry; the disk grows slowly.
 - **Development database passwords** are in `docker-compose.yml`.
 - **Mixing modes:** don't reuse a database across process mode and k3s mode.
-- **Not yet verified:** the real API key against the live API, an extra-time match against the
-  `regularTime` logic on live data, a real phone, the two-VM deployment, the Wi-Fi setup, and
-  kick/leave/transfer admin on a device (only covered by automated tests).
+- **Not yet verified:** kick/leave/transfer admin on a device (only covered by automated tests), an
+  extra-time match against the `regularTime` logic on live data, and the USB method on a physical
+  phone. Confirmed on the two VMs with a real phone: the app itself, VM restarts and a full
+  automatic day.
 
 ---
 
@@ -1085,7 +1095,7 @@ From the handoff and from reading the code:
 | Term | Meaning |
 |---|---|
 | **League** | A private group of players who share a leaderboard, following one or more competitions |
-| **Competition** | CL, PL or SA (football-data.org codes) |
+| **Competition** | CL, EL, UECL, PL, PD, BL1 or SA (football-data.org codes) |
 | **Match day** | The set of matches on one calendar date (Europe/Skopje) for the competitions a league follows |
 | **Lock** | The moment (first kickoff of the league's matches that day) after which predictions can't change |
 | **Voided match** | Postponed, cancelled, suspended or unsettled by the deadline; it counts for nothing |

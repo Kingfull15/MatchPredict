@@ -218,7 +218,6 @@ final class LeagueStore implements Closeable {
             return view;
         }
         view.matchDayId = day.id();
-        view.date = day.date();
         view.lockAtMillis = day.lockAt();
         view.scored = day.scored();
         view.locked = day.scored() || now >= day.lockAt();
@@ -331,7 +330,6 @@ final class LeagueStore implements Closeable {
              ResultSet row = query.executeQuery()) {
             while (row.next()) {
                 AchievementHolder holder = new AchievementHolder();
-                holder.userId = row.getInt("user_id");
                 holder.username = row.getString("username");
                 holder.date = row.getString("earned_on");
                 entries.get(row.getString("code")).holders.add(holder);
@@ -340,17 +338,6 @@ final class LeagueStore implements Closeable {
         AchievementList list = new AchievementList();
         list.achievements.addAll(entries.values());
         return list;
-    }
-
-    synchronized List<Member> members() throws SQLException {
-        List<Member> members = new ArrayList<>();
-        try (PreparedStatement query = prepare("SELECT user_id, username FROM members ORDER BY LOWER(username)");
-             ResultSet row = query.executeQuery()) {
-            while (row.next()) {
-                members.add(new Member(row.getInt(1), row.getString(2)));
-            }
-        }
-        return members;
     }
 
     /** Forgets a member who left or was kicked, with all their progress. */

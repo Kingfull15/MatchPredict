@@ -37,7 +37,6 @@ public final class MessageType {
     public static final String LEADERBOARD = "LEADERBOARD";
 
     public static final String ACHIEVEMENTS = "ACHIEVEMENTS";
-    public static final String MEMBER_LIST = "MEMBER_LIST";
     public static final String SEND_LEAGUE = "SEND_LEAGUE";
     public static final String SEND_PRIVATE = "SEND_PRIVATE";
     /** The private messages the server is still holding for this player. */

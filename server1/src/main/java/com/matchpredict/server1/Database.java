@@ -104,10 +104,6 @@ final class Database {
         }
     }
 
-    void queue(List<Packet> packets) throws SQLException {
-        transaction(db -> queue(db, packets));
-    }
-
     Outgoing nextPacket() throws SQLException {
         try (Connection db = dataSource.getConnection();
              PreparedStatement query = db.prepareStatement(

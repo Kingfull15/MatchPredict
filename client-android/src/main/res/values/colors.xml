@@ -3,13 +3,10 @@
     <!-- Glass design tokens -->
     <!-- Background: deep navy with two soft glows (see drawable/screen_bg.xml). -->
     <color name="background">#0B1442</color>
-    <color name="glow_blue">#3F63FF</color>
-    <color name="glow_indigo">#2B1FA8</color>
 
     <!-- Frosted glass: white at 7%, border white at 10%. -->
     <color name="glass">#12FFFFFF</color>
     <color name="glass_border">#1AFFFFFF</color>
-    <color name="divider">#12FFFFFF</color>
     <!-- Opaque stand-ins for things that cannot be see-through: dropdown lists, dialogs, menus. -->
     <color name="surface">#16205F</color>
     <color name="nav_bar">#D90B1442</color>

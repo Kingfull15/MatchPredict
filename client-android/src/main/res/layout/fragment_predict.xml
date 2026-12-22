@@ -6,7 +6,6 @@
     android:padding="12dp">
 
     <include
-        android:id="@+id/picker"
         layout="@layout/view_league_picker" />
 
     <TextView

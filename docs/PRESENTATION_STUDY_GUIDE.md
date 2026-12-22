@@ -7,7 +7,7 @@ answer questions about how each part works *in the code*, with the file open in 
 (code walkthroughs) with the code open in your IDE. Rehearse the demo (section 8) at least once.
 Skim the Q&A (section 9) last, out loud.
 
-**Line numbers** are from the working tree on 2026-12-22 (it has uncommitted changes). If a file
+**Line numbers** are from the working tree on 2026-12-22. If a file
 was edited after that, the line may be off by a few. Search for the method name instead.
 
 **Contents**
@@ -52,7 +52,7 @@ league, **(3)** a custom protocol with guaranteed delivery.
 | Programs | 4: Server 1, Server 2, League server (one per league), Android app. Plus a shared library `common` |
 | Gradle modules | 5: `common`, `server1`, `server2`, `league-server`, `client-android` |
 | Language | Java everywhere. Servers: JDK 21. `common` and the app: Java 17 |
-| Size | 115 Java files in git; about 9,000 lines of Java including tests |
+| Size | 116 Java files in git; about 9,100 lines of Java including tests |
 | Ports | Server 2: **7000**. Server 1: **7001**. League servers: 32000-32099 (local processes) or 30100-30119 (local k3s) |
 | Databases | PostgreSQL for Server 1 (dev port 5433) and Server 2 (dev port 5434). **H2** file database per league. **Room (SQLite)** on the phone for chat history |
 | Scoring | Exact score **3**, right outcome **1**, otherwise 0. Only the 90-minute score |
@@ -65,7 +65,7 @@ league, **(3)** a custom protocol with guaranteed delivery.
 | Passwords | BCrypt, cost **11**. 6+ characters, at most 72 bytes |
 | Sessions | 32 random bytes; server stores only the **SHA-256**; valid **30 days** |
 | Join code | 6 characters from a 32-character alphabet (no `0 O 1 I`), so 32^6 values |
-| Tests | 48 passing, 1 skipped (`KubernetesIT`, needs the cluster) per `docs/HANDOFF.md` |
+| Tests | 52: 51 pass, 1 skipped (`KubernetesIT`, needs the cluster). Run on 2026-12-22 |
 | Reconcile loop | Every **30 s** on Server 2 |
 | Delivery loops | Server 1 outbox: every **500 ms**. Server 2 per-league queue: retry every **3 s**, ACK timeout **10 s** |
 
@@ -473,7 +473,7 @@ is the same idea as a Kubernetes controller: *reconciliation*.
   `ALREADY_MEMBER`, `ALREADY_REQUESTED` as appropriate; `addJoinRequest`; push
   `JOIN_REQUESTS_CHANGED` to the admin. A *partial unique index* in the database allows only one
   pending request per user per league.
-- `decide` (`:405`) calls `LeagueRepository.decide` (`LeagueRepository.java:181`), one SQL
+- `decide` (`:405`) calls `LeagueRepository.decide` (`LeagueRepository.java:180`), one SQL
   `UPDATE ... RETURNING` that only succeeds if the request is `PENDING` **and** the caller is
   this league's admin. If accepted, the user is inserted into `league_members`, then Server 2
   **queues a `MEMBERS` packet** for the league server (`enqueue`, `:410`) and wakes delivery.
@@ -563,15 +563,15 @@ Files in `league-server/…/league/`: `LeagueServerMain`, `LeagueServer`, `Leagu
 #### 5.4.1 Startup and the two handlers: `LeagueServer.java`
 
 `LeagueServerMain` reads everything from environment variables. `LeagueServer` has **two
-handlers**: `handleServer2` (`:78`, packets from Server 2) and `handleClient` (`:112`, requests
+handlers**: `handleServer2` (`:77`, packets from Server 2) and `handleClient` (`:111`, requests
 from apps).
 
-- `start` (`:62`) opens the listen port and starts a `PersistentConnection` to Server 2.
-- `sayHello` (`:71`): after every (re)connect it sends `LEAGUE_HELLO {leagueId, token}`; Server 2
+- `start` (`:61`) opens the listen port and starts a `PersistentConnection` to Server 2.
+- `sayHello` (`:70`): after every (re)connect it sends `LEAGUE_HELLO {leagueId, token}`; Server 2
   verifies the token (constant time) and replies with the **current member list**, which is saved.
   That is how Server 2 learns this league is online and how a restarted league recovers members.
 
-#### 5.4.2 Exactly-once-in-effect: `LeagueStore.markProcessed` (`:448`)
+#### 5.4.2 Exactly-once-in-effect: `LeagueStore.markProcessed` (`:435`)
 
 ```java
 private boolean markProcessed(String packetId) {
@@ -581,7 +581,7 @@ private boolean markProcessed(String packetId) {
 ```
 
 Every packet-applying method (`applyMatches` `:99`, `applyResults` `:127`, `removeMember`
-`:357`) wraps its work in a transaction (`transaction`, `:477`) that **starts with
+`:344`) wraps its work in a transaction (`transaction`, `:464`) that **starts with
 `markProcessed`**. If it returns false the packet was already applied: do nothing, but still
 return normally, so the ACK is sent and the sender stops retrying.
 
@@ -594,14 +594,14 @@ change, a crash can't leave "applied but not recorded" or the reverse.
 Skips if duplicate, empty, or the same day id is already open. Otherwise: delete old
 predictions, matches, day; insert the new day with
 `lockAt = min(kickoffMillis)` (`:111`), insert the matches. A league holds **only one match day
-at a time**. After success `LeagueServer` pushes `DAY_CHANGED` (`:88`) so phones reload.
+at a time**. After success `LeagueServer` pushes `DAY_CHANGED` (`:87`) so phones reload.
 
 #### 5.4.4 Saving predictions: `savePredictions` (`:184`)
 
 One transaction. Refused with:
 
 - `LOCKED` if the day id isn't the current day, it's already scored, or **`now >= day.lockAt()`**
-  (`:188`). `now` is the **server's** clock (`clock.millis()` passed in from `LeagueServer:124`).
+  (`:188`). `now` is the **server's** clock (`clock.millis()` passed in from `LeagueServer:123`).
 - `NOT_MEMBER` (`:191`).
 - `INVALID_PREDICTION` for an unknown match id or goals outside 0..99 (`:199-201`).
 
@@ -615,7 +615,7 @@ Returns the matches by kickoff, **the player's own** predictions, `lockAtMillis`
 server's current time** (`serverTimeMillis`, `:215`), flags `locked` and `scored`, and:
 
 ```java
-} else if (view.locked) {            // :256
+} else if (view.locked) {            // :255
     ... item.others.add(other);       // other players' predictions
 }
 ```
@@ -633,10 +633,10 @@ This is done on the server; a modified app could not ask for them early.
    match was voided changes nothing.**
 4. `DELETE FROM predictions`; `UPDATE match_day SET scored = TRUE`.
 
-`settle` (`:160`): for each member compute per-match points (`pointsFor`, `:286`, which calls
+`settle` (`:160`): for each member compute per-match points (`pointsFor`, `:285`, which calls
 `ScoringRule.points`; `null` if they didn't predict), run `AchievementRules.settle`, write new
 totals and streaks, `award` new achievements. Then `LeagueServer` pushes `DAY_CHANGED` and
-`LEADERBOARD_CHANGED` (`:95-96`).
+`LEADERBOARD_CHANGED` (`:94-95`).
 
 **`ScoringRule.points`** (`ScoringRule.java:14`), the whole rule in 3 lines:
 
@@ -677,11 +677,11 @@ logic:
 
 Edge-case rules chosen: a match you **didn't predict** breaks a streak; a matchday with **no
 predictions** breaks the Regular run; **voided matches are ignored**; achievements are never lost
-and keep the **first date** (`LeagueStore.award`, `:316`, inserts only `WHERE NOT EXISTS`). The
+and keep the **first date** (`LeagueStore.award`, `:315`, inserts only `WHERE NOT EXISTS`). The
 "≥1 point" on Top of the Table was a rule added during implementation (otherwise everybody is a
 shared number one at 0 points).
 
-#### 5.4.8 Authentication of apps: `LeagueServer.authenticate` (`:165`)
+#### 5.4.8 Authentication of apps: `LeagueServer.authenticate` (`:159`)
 
 The league server has **no user table**. When an app sends `AUTH {token}` the league server asks
 **Server 2** `VALIDATE_TOKEN {leagueId, token}`. Server 2 (`validateToken`, `Server2.java:436`)
@@ -692,24 +692,24 @@ login to a league needs Server 2 up; already-authenticated connections keep work
 
 #### 5.4.9 Chat on the league server
 
-- `outgoing` (`:185`) builds the message from the **server's** knowledge of sender and time.
+- `outgoing` (`:179`) builds the message from the **server's** knowledge of sender and time.
 - **League chat** `SEND_LEAGUE`: `push(0, LEAGUE_MESSAGE, chat)` to every connected member
-  (`push`, `:196`; user id 0 means everybody). Not stored.
-- **Private chat** `SEND_PRIVATE`: refuse sending to yourself; `store.holdMessage` (`:373`)
+  (`push`, `:190`; user id 0 means everybody). Not stored.
+- **Private chat** `SEND_PRIVATE`: refuse sending to yourself; `store.holdMessage` (`:360`)
   requires both people to be members, caps 500 held messages per sender-to-recipient pair, and
   inserts only if that (sender, id) isn't there already (so a retry is harmless); then push to the
   recipient if online.
-- `PENDING_PRIVATE` → `heldFor` (`:393`, pages of 100). `PRIVATE_ACK` → `delivered` (`:406`) deletes
+- `PENDING_PRIVATE` → `heldFor` (`:380`, pages of 100). `PRIVATE_ACK` → `delivered` (`:393`) deletes
   them.
 
 **Say:** the server is a **mailbox, not an archive**: it holds a private message only until the
 recipient's phone confirms it has stored it in Room, then deletes it.
 
-#### 5.4.10 Kick/leave: `removeMember` (`LeagueStore.java:357`)
+#### 5.4.10 Kick/leave: `removeMember` (`LeagueStore.java:344`)
 
 On `MEMBER_REMOVED` the league server deletes that member's predictions, achievements, private
 messages and member row in one transaction, then **disconnects their connections**
-(`LeagueServer.disconnect`, `:204`) and pushes `LEADERBOARD_CHANGED`.
+(`LeagueServer.disconnect`, `:198`) and pushes `LEADERBOARD_CHANGED`.
 
 ---
 
@@ -731,8 +731,8 @@ Package `com.matchpredict.app` in `client-android/src/main/java/`. minSdk 26, co
 
 The build bakes the server address in: `client-android/build.gradle:17-21`
 (`-PserverHost=...`, default `10.0.2.2`, the emulator's name for the host PC). Debug builds also
-have a **"Server address (testing)"** field on the login screen (`LoginActivity.java:30`, `:57`),
-a recent addition that is not committed yet.
+have a **"Server address (testing)"** field on the login screen (`LoginActivity.java:30`, `:57`). The
+app remembers that address, also after a new build is installed, and uses it instead of the built-in one.
 
 Screens in `ui/`:
 
@@ -846,10 +846,10 @@ receives `LEAGUES_CHANGED` and sees the league → opens a connection to the lea
 | 08:00 | `Scheduler.fetchToday` → `Server1.fetchScheduledDay` → `publish` | `Scheduler:82`, `Server1:108`, `:116` |
 | 08:00 | One transaction: match day + `MATCHES` packets into `outbox` + job `DONE` | `Database.saveDay:44` |
 | ~08:00 | `deliver` sends oldest packet; Server 2 `handleServer1` stores it in `delivery_queue`, then ACKs | `Server1:246`, `Server2:449` |
-| ~08:00 | `DeliveryService.drain` sends to the league server; league `applyMatches` in one transaction with `markProcessed`; `DAY_CHANGED` pushed | `DeliveryService:66`, `LeagueStore:99`, `LeagueServer:88` |
+| ~08:00 | `DeliveryService.drain` sends to the league server; league `applyMatches` in one transaction with `markProcessed`; `DAY_CHANGED` pushed | `DeliveryService:66`, `LeagueStore:99`, `LeagueServer:87` |
 | Phone | Receives `DAY_CHANGED` → `changed()` → `MainViewModel.refresh` → `GET_DAY` → matches shown | `Repository:440`, `MainViewModel:102` |
 | Before first kickoff | Player saves predictions (can overwrite) | `LeagueStore.savePredictions:184` |
-| First kickoff | **Locked**: saves refused (`LOCKED`), others' predictions visible | `:188`, `dayFor:256` |
+| First kickoff | **Locked**: saves refused (`LOCKED`), others' predictions visible | `:188`, `dayFor:255` |
 | Next day 01:00 | `closeOldDays` → `sendResults` (retry every 30 min, void at 06:00) | `Scheduler:54`, `Server1:148` |
 | Then | `RESULTS` packet along the same path; league `applyResults`: score, achievements, clear predictions, `DAY_CHANGED` + `LEADERBOARD_CHANGED` | `LeagueStore:127`, `:160` |
 
@@ -906,19 +906,28 @@ notifications. Say it first, before you are asked (section 10).
 
 ### 8.1 What you decided and what to know first
 
-You will use a **real phone** and **real data** from football-data.org. Three facts from
-`docs/HANDOFF.md` and the code shape the plan:
+You will use a **real phone** and **real data** from football-data.org. Three facts shape the plan:
 
-1. **The real phone has not been tested end to end.** The handoff says the USB method was only
-   proven with an emulator standing in for the phone. Test the phone **today**.
-2. **Use the USB cable method**, not Wi-Fi or the VMs. The handoff records an open problem: the
-   phone could not reach the VMs (`Host unreachable`). The USB method needs no network
-   (`adb reverse` carries the ports through the cable).
+1. **The app works on the real phone over the phone's own hotspot.** Put a SIM card in the phone, turn
+   on its hotspot and connect the PC to it, with the servers on the two VMs
+   (`docs/VM_TEST_GUIDE.md`). On a different Wi-Fi hotspot the phone could not reach VM-B, so do not
+   rely on the network at the venue.
+2. **Have the USB cable method ready as the fallback** (8.2). It runs the servers on the PC and needs
+   no network to the phone (`adb reverse` carries the ports through the cable). So far it is only
+   proven with an emulator standing in for the phone, so rehearse it once on the real one.
 3. **Real data has timing limits.** Real matches appear only on days that have fixtures, and the
    **lock happens at the first real kickoff**. If that is in the evening, you cannot show the lock
    happening live. See 8.4.
 
-### 8.2 One-time preparation (do it today, not tomorrow morning)
+### 8.2 One-time preparation (not on the morning itself)
+
+**Main setup, hotspot and VMs:** turn on the phone's hotspot, connect the PC, start both VMs and follow
+`docs/VM_TEST_GUIDE.md` (section 9.1 if an address changed). On the login screen set **Server
+address (testing)** to VM-B's address. For the typed `matches` / `results` commands stop the Server 1
+service and run Server 1 by hand on VM-A (section 8 of that guide; leave out `MATCH_SOURCE=mock` for
+real data).
+
+**Fallback, USB cable:** the rest of this section.
 
 On the PC, from the repo root. Open one terminal per step.
 
@@ -948,7 +957,8 @@ scripts/phone-usb.sh                              # forwards ports, builds, inst
 
 Server 2 is ready when it prints `Server 2 listening on port 7000` and then `Connected to
 Server 1`. `phone-usb.sh` forwards port 7000, the league ports 32000-32099 **and** the k3s ports
-30100-30119, so both launcher modes work. If a phone **and** an emulator are connected, run
+30100-30119, so both launcher modes work. If the app was used with the VMs before, change **Server
+address (testing)** on the login screen to `127.0.0.1`. If a phone **and** an emulator are connected, run
 `export ANDROID_SERIAL=<serial from adb devices>` first. Allow the **nearby devices** permission
 if the phone asks.
 
@@ -957,9 +967,11 @@ if the phone asks.
 
 ### 8.3 Pre-flight checklist (the morning of the presentation)
 
-- [ ] Phone charged, cable is a **data** cable, `adb devices` shows `device`
-- [ ] `scripts/start-db.sh` done; both servers running; you saw `Connected to Server 1`
-- [ ] `scripts/phone-usb.sh` run **after** the servers (and again if you replug or reboot the phone)
+- [ ] Phone charged, SIM card in and mobile data working, hotspot on, PC connected to it
+- [ ] Both VMs running; `ip -4 addr` checked on each; Server 2's log says `Connected to Server 1`
+- [ ] **Server address (testing)** on the login screen is VM-B's current address
+- [ ] USB fallback only: **data** cable, `adb devices` shows `device`, `scripts/start-db.sh` done and both
+      servers running on the PC, then `scripts/phone-usb.sh` (again after replugging or rebooting the phone)
 - [ ] Register your demo users now (e.g. `ana`), create the league, note the join code
 - [ ] A second account ready (`ben`). With one phone you log out and register/login as him
 - [ ] Do-not-disturb on; screen timeout long; screen mirroring (e.g. `scrcpy`) or a plan to show the phone
@@ -967,7 +979,7 @@ if the phone asks.
       `Scheduler.java`, `Repository.java`, `ScoringRule.java`
 - [ ] Terminal windows labelled: Server 1 console, Server 2 log, a free one for `kubectl`/`adb`
 - [ ] `./gradlew test` output (or a screenshot) ready as proof; `docs/SYSTEM_OVERVIEW.md` diagram open
-- [ ] Mobile data / network not needed for the app, **but Server 1 needs internet** to reach football-data.org
+- [ ] **Server 1 needs internet** to reach football-data.org (with the hotspot, that is the phone's mobile data)
 
 ### 8.4 Real data: what actually happens, and the safe plan
 
@@ -999,10 +1011,9 @@ rest.
    as `MATCH_SOURCE=mock scripts/server1.sh`, type `matches` (kickoff in 5 minutes; use
    `KICKOFF_DELAY_MINUTES=2` to make it quick), and show the countdown reach zero. Explain it as
    "same code path, controlled kickoff time".
-4. **Do not demo** two-VM deployment, Wi-Fi, kick/leave/transfer-admin on the phone (the handoff
-   says those were only covered by automated tests, not tried by hand), or the 90-minute
-   extra-time rule on live data (only tested with imitation responses). Mention them honestly if
-   asked.
+4. **Do not demo** without trying it first: kick/leave/transfer-admin on the phone (so far only
+   covered by automated tests). The 90-minute extra-time rule on live data cannot be shown
+   (only tested with imitation responses). Mention them honestly if asked.
 
 ### 8.5 Demo script (about 7 minutes)
 
@@ -1013,24 +1024,25 @@ rest.
 | 3 | Phone: register `ana` | "BCrypt hash, only the SHA-256 of the token stored" (`AccountService:39`, `:101`) |
 | 4 | Create league `Friends`, tick CL + PL | "Server 2 reserves a port, registers with Server 1, starts a league server, waits for its hello" (`Server2.createLeague:327`) |
 | 5 | (k3s mode) `kubectl get pods -n matchpredict` | "One pod per league, own volume" (`KubernetesLeagueLauncher.deployment:204`) |
-| 6 | Show the join code; log out; register `ben`; join with the code; log back in as `ana`; accept | "Admin-only SQL decision, then a `MEMBERS` packet to the league server" (`LeagueRepository.decide:181`) |
+| 6 | Show the join code; log out; register `ben`; join with the code; log back in as `ana`; accept | "Admin-only SQL decision, then a `MEMBERS` packet to the league server" (`LeagueRepository.decide:180`) |
 | 7 | Server 1 console: `matches`, then `list` | "Real fixtures. One packet per league goes through the outbox to Server 2, then to the league" (`Server1.publish:116`) |
 | 8 | Predict tab: enter scores as ben, Save; switch to ana, Save | "All-or-nothing transaction; refused after the lock" (`LeagueStore.savePredictions:184`) |
 | 9 | Point at the countdown | "Counted by the **server's** clock, not the phone's" (`PredictFragment:229`) |
-| 10 | After the lock (or in the mock fallback): show other players' predictions | "The server only includes them once locked" (`LeagueStore.dayFor:256`) |
+| 10 | After the lock (or in the mock fallback): show other players' predictions | "The server only includes them once locked" (`LeagueStore.dayFor:255`) |
 | 11 | Console: `results 2:1 0:0 1:1 ...` (one score per match) | "3 for exact, 1 for outcome" (`ScoringRule:14`); "one transaction scores, awards achievements, clears predictions" (`LeagueStore.applyResults:127`) |
 | 12 | Leaderboard → Standings, then Achievements | Rank ties (`Ranking:22`), First Steps / Bullseye with dates |
 | 13 | Chat tab: global message, league message, private message to the other user | "Private messages are held on the league server until the phone confirms; history lives only on the phone in Room" |
 | 14 | Gear icon: league details | "Admin powers: kick, transfer, delete, enforced on the server" |
-| 15 | Close: `./gradlew test` result | "48 automated tests including a real end-to-end test with PostgreSQL" |
+| 15 | Close: `./gradlew test` result | "52 automated tests including a real end-to-end test with PostgreSQL; one is skipped here because it needs the Kubernetes cluster" |
 
 ### 8.6 If something breaks live
 
 | Symptom | Likely cause | Fix |
 |---|---|---|
-| App says "Cannot reach the server" | `adb reverse` lost (cable moved, phone rebooted) | Re-run `scripts/phone-usb.sh` |
+| App says "Cannot reach the server" (hotspot) | PC left the hotspot, or VM-B's address changed | Reconnect the PC; check `ip -4 addr` on VM-B, run `scripts/vm-set-ip.sh` there, correct the address on the login screen |
+| App says "Cannot reach the server" (USB) | `adb reverse` lost (cable moved, phone rebooted), or the app still has VM-B's address | Re-run `scripts/phone-usb.sh`; set the login screen's address to `127.0.0.1` |
 | `adb devices` shows `unauthorized` / nothing | USB debugging prompt not accepted | Replug, accept the prompt, tick "Always allow" |
-| Login works but league screens fail | League port not forwarded or league server not running | Re-run `scripts/phone-usb.sh`; check the Server 2 log; Server 2 restarts dead leagues within 30 s |
+| Login works but league screens fail | League port not reachable or league server not running | USB: re-run `scripts/phone-usb.sh`. VMs: check `PUBLIC_HOST` in `config/server2.env`. Check the Server 2 log; Server 2 restarts dead leagues within 30 s |
 | Create league is very slow | k3s builds an image and starts a pod | Normal (up to ~150 s limit); process mode is faster. The app waits up to 200 s |
 | `matches` says a day is already open | An earlier day was never closed | Type `results` first |
 | Predict tab says no matches | Real day had no fixtures, or league follows a competition with none | Use the mock fallback (8.4 step 3) |
@@ -1093,7 +1105,7 @@ Request: expects a `RESPONSE`/`ERROR`, matched by `requestId`. Packet: must be a
 Important data is sent as packets. The sender stores them durably (outbox / delivery queue) and
 deletes only after the ACK. If an ACK is lost the packet is re-sent; the receiver records
 `packetId` in the *same transaction* as applying it, so a repeat is ignored. At-least-once
-delivery plus idempotent processing = exactly-once effect. → `LeagueStore.markProcessed:448`.
+delivery plus idempotent processing = exactly-once effect. → `LeagueStore.markProcessed:435`.
 
 **Q: How do you keep packets in order?**
 Queues are read oldest-first by id, and Server 2 uses one worker thread per league. → `DeliveryService`
@@ -1295,7 +1307,7 @@ timing. `MessageDigest.isEqual` takes the same time either way. → `Secrets.mat
 ### 9.9 Testing
 
 **Q: How is it tested?**
-48 automated tests: unit (scoring, ranking, achievements, framing, schedule with a fake clock, API
+52 automated tests: unit (scoring, ranking, achievements, framing, schedule with a fake clock, API
 parsing), integration (`LeagueStoreTest`) and end-to-end (`EndToEndTest`: real Server 1 + Server 2 +
 league servers + PostgreSQL in Docker via Testcontainers). `KubernetesIT` (real pods) is opt-in.
 The Android UI is tested by hand only.
@@ -1314,8 +1326,8 @@ Say these first. It builds trust and examiners usually move on.
 |---|---|
 | **No TLS** | "Traffic is not encrypted yet. It was a scoped decision for this phase; the `Transport` interface is where TLS goes." |
 | **No rate limiting / brute-force protection** | "Not implemented; the next hardening step." |
-| **Real phone not fully tested** | "Tested on the emulator and with automated tests. Today I ran it on a real phone over USB." (Only say the last sentence if you actually did.) |
-| **Two-VM deployment never run** | "Documented and scripted; I tested the equivalent with k3s in Docker. On real VMs the phone could not reach the VM on my Wi-Fi bridge setup." |
+| **Real phone** | "It runs on a real phone over the phone's hotspot. I also let it run a full automatic day: matches in the morning, results at night." |
+| **Two-VM deployment is a test setup** | "It runs on two VirtualBox VMs and works when the PC is on the phone's hotspot. On another Wi-Fi hotspot the phone could not reach the VM, probably because of Wi-Fi bridging. It also survives restarting the VMs." |
 | **Free API plan** | "EL and UECL return 403 on the free plan, so those competitions give no matches; the code skips a failing competition and publishes the others." |
 | **90-minute rule on live data** | "Implemented through `regularTime`; verified against imitation responses, not yet a live extra-time match." |
 | **Kick / leave / transfer admin** | "Covered by automated tests; I haven't tapped through them on a phone." |
@@ -1323,11 +1335,7 @@ Say these first. It builds trust and examiners usually move on.
 | **Chat** | "Global and league chat are live-only; there are no push notifications. Private messages arrive the next time the app connects." |
 | **Joining needs Server 2** | "A new login to a league server validates the token with Server 2, so it must be reachable." |
 | **One match day per league** | "A new `MATCHES` packet replaces the current day; predictions are wiped after scoring." |
-| **No Android UI tests** | "The app was verified by hand on the emulator." |
-| **Old docs mismatch** | `docs/SYSTEM_OVERVIEW.md` §4.7 still lists only three competitions, but `Competition.java` has seven. Trust the code |
-
-Also uncommitted: the working tree has many changes (design, chat DTOs, debug server-address
-field, scripts). Know that `git status` is not clean before anyone asks.
+| **No Android UI tests** | "The app was verified by hand, on the emulator and on a real phone." |
 
 ---
 
@@ -1345,6 +1353,7 @@ PUBLIC_HOST=127.0.0.1 scripts/server2.sh          # Server 2, leagues as process
 scripts/k8s-up.sh && PUBLIC_HOST=127.0.0.1 scripts/server2.sh k8s   # leagues as k3s pods
 scripts/phone-usb.sh                     # forward ports, install, open app on the USB phone
 scripts/install-app.sh                   # emulator install
+scripts/vm-set-ip.sh                     # on VM-B, after its or VM-A's address changed
 ./gradlew test                           # all tests (Docker must run)
 ./gradlew build                          # everything incl. the debug APK
 scripts/reset.sh                         # DELETES all data (asks first)
@@ -1368,19 +1377,19 @@ Server 1 console: `matches` · `list` · `results` · `results 2:1 0:0 x 1:3` ·
 | Create league flow | `server2/…/Server2.java:327` |
 | Reconcile loop | `server2/…/Server2.java:153` |
 | Register / login / session | `server2/…/AccountService.java:39,66,101` |
-| Admin rules in SQL | `server2/…/LeagueRepository.java:64,80,181` |
+| Admin rules in SQL | `server2/…/LeagueRepository.java:64,80,180` |
 | Per-league delivery workers | `server2/…/DeliveryService.java:41,55,66` |
 | Kubernetes resources | `server2/…/KubernetesLeagueLauncher.java:98,204,253` |
-| League server handlers | `league-server/…/LeagueServer.java:78,112,165` |
-| Idempotency | `league-server/…/LeagueStore.java:448` |
+| League server handlers | `league-server/…/LeagueServer.java:77,111,159` |
+| Idempotency | `league-server/…/LeagueStore.java:435` |
 | Open new day / lock time | `league-server/…/LeagueStore.java:99,111` |
 | Save predictions + lock check | `league-server/…/LeagueStore.java:184,188` |
-| Hide others' predictions | `league-server/…/LeagueStore.java:213,256` |
+| Hide others' predictions | `league-server/…/LeagueStore.java:213,255` |
 | Scoring day | `league-server/…/LeagueStore.java:127,160` |
 | 3 / 1 / 0 rule | `league-server/…/ScoringRule.java:14` |
 | Ranking and ties | `league-server/…/Ranking.java:22` |
 | Achievements | `league-server/…/AchievementRules.java:54` |
-| Private message mailbox | `league-server/…/LeagueStore.java:373,393,406` |
+| Private message mailbox | `league-server/…/LeagueStore.java:360,380,393` |
 | App networking hub | `client-android/…/data/Repository.java` (`:112`, `:272`, `:408`, `:440`) |
 | Reload on change | `client-android/…/ui/MainViewModel.java:102` |
 | Prediction screen and countdown | `client-android/…/ui/PredictFragment.java:76,183,229` |
@@ -1410,5 +1419,5 @@ Server 1 console: `matches` · `list` · `results` · `results 2:1 0:0 x 1:3` ·
 
 `docs/SYSTEM_OVERVIEW.md` (long technical tour), `docs/PROJECT_GUIDE.md` (file-by-file),
 `docs/Final_Plan_Football_Prediction_System.md` (agreed design), `docs/SETUP_GUIDE.md` (running it,
-including a real phone), `docs/HANDOFF.md` (current state), `docs/PRESENTATION_QA.mk.md` (earlier
+including a real phone), `docs/VM_TEST_GUIDE.md` (two VMs), `docs/HANDOFF.md` (current state), `docs/PRESENTATION_QA.mk.md` (earlier
 Macedonian Q&A).

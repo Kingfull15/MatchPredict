@@ -1,6 +1,7 @@
 # Final Plan: Football Prediction System
 
-**Status:** plan only, nothing has been built yet.
+**Status:** the original design, since implemented. Kept as the design record; for the system as built
+(for example seven competitions instead of three) see [`SYSTEM_OVERVIEW.md`](SYSTEM_OVERVIEW.md).
 **Language:** Java everywhere (servers and Android client). Raw TCP sockets. PostgreSQL. Docker + Kubernetes (k3s).
 **Time zone:** Europe/Skopje for all schedules and match-day boundaries.
 

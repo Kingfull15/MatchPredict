@@ -4,7 +4,7 @@ From nothing to the app running on a real Android test phone. Commands are for L
 run from the project folder.
 
 - [1. What you need](#1-what-you-need)
-- [2. Prepare the PC](e#2-prepare-the-pc)
+- [2. Prepare the PC](#2-prepare-the-pc)
 - [3. Start the servers](#3-start-the-servers)
 - [4. Prepare the phone](#4-prepare-the-phone)
 - [5. Install the app over USB (recommended)](#5-install-the-app-over-usb-recommended)
@@ -15,9 +15,11 @@ run from the project folder.
 - [10. Deploy on two VMs](#10-deploy-on-two-vms)
 - [11. Troubleshooting](#11-troubleshooting)
 
-**What has been tested:** the PC setup with mock data, with k3s, and the USB method (tried
-with an emulator standing in for the phone). **Not yet tested:** a physical phone, Wi-Fi,
-the live football-data.org API, and two real VMs.
+**What has been tested:** the PC setup with mock data and with k3s; the football-data.org key
+against the live API; and a physical phone, with the servers on two VMs and the PC on **the phone's
+own hotspot** (see [`VM_TEST_GUIDE.md`](VM_TEST_GUIDE.md)), including a full automatic day. **Not yet tested:** the USB method on a
+physical phone (it worked with an emulator standing in), section 6 exactly as written, and kick,
+leave and transfer admin on a phone.
 
 ## 1. What you need
 
@@ -86,7 +88,9 @@ the servers. It is ignored by git. Do not share it.
 scripts/server1.sh
 ```
 
-Leave it open. With mock data you type commands into it.
+Leave it open; you can type commands into it. With an API key in `config/secrets.env` it uses real
+data and the daily schedule. For the typed demo in section 7 start it as
+`MATCH_SOURCE=mock scripts/server1.sh`.
 
 **Terminal 2, Server 2.** Choose how league servers run:
 
@@ -147,6 +151,12 @@ Use this to test without a cable, or with several phones at once.
 > There is no TLS: passwords and chat travel unencrypted. Use only a network you trust, never
 > public Wi-Fi.
 
+> **If the phone cannot reach the PC on your Wi-Fi,** use the phone's own hotspot: put a SIM card in
+> it, turn on its hotspot and connect the PC to that. This is the setup that worked with a real phone.
+
+`scripts/lan.sh server1`, `scripts/lan.sh server2` and `scripts/lan.sh app` do steps 2 and 4 for
+local processes with the detected address. The steps by hand:
+
 1. Put the PC and the phone on the same network. Find the PC's address (the number after
    `src`), for example `192.168.1.50`:
 
@@ -197,12 +207,14 @@ Use this to test without a cable, or with several phones at once.
 
 5. Open MatchPredict and allow **nearby devices** if asked.
 
-The address is built into the app. If the PC's address changes, rebuild, reinstall and restart
-Server 2 with the new `PUBLIC_HOST`. Reserving a fixed address in your router avoids this.
+If the PC's address changes, restart Server 2 with the new `PUBLIC_HOST`, log out in the app and type
+the new address in **Server address (testing)** on the login screen (debug builds, which these
+commands make). Reserving a fixed address in your router avoids this.
 
 ## 7. Play a test match day
 
-This uses mock data (no API key set).
+This uses mock data: start Server 1 with `MATCH_SOURCE=mock scripts/server1.sh`. (Without an API key,
+mock is already the default.)
 
 1. In the app, **register** a first user, for example `ana`.
 2. **League** tab → **Create league**. Enter a name, tick the football leagues, tap **Create**.
@@ -218,7 +230,8 @@ This uses mock data (no API key set).
    ```
 
    It lists the matches with numbers. Predictions lock at the first kickoff, 5 minutes later.
-   For more time start Server 1 as `KICKOFF_DELAY_MINUTES=30 scripts/server1.sh`.
+   For more time start Server 1 as
+   `MATCH_SOURCE=mock KICKOFF_DELAY_MINUTES=30 scripts/server1.sh`.
 7. Enter scores in the **Predict** tab and tap **Save**, for both players.
 8. After the lock, the fields are read-only and you can see the others' predictions.
 9. In the Server 1 terminal type `results` for random scores. To choose them, give one score for
@@ -259,7 +272,7 @@ Type `matches` again for the next round, once `results` has closed the current o
    scripts/check-api.sh
    ```
 
-   `CL`, `PL` and `SA` should each say `OK`. This check has not been run with a real key yet.
+   On the free plan `EL` and `UECL` fail (Server 1 skips them); the others should say `OK`.
 4. Publish results for any open mock match day (`results`), then quit Server 1 (`quit`) and
    start it again with `scripts/server1.sh`. It should say `matches from football-data,
    schedule on`.
@@ -295,7 +308,9 @@ Clear data**), so old logins and chat history do not get mixed up with new accou
 
 ## 10. Deploy on two VMs
 
-Follow [`deploy/vm/README.md`](../deploy/vm/README.md): VM-A runs Server 1, VM-B runs Server 2,
+For testing, follow [`VM_TEST_GUIDE.md`](VM_TEST_GUIDE.md): every step written out, with automatic
+(DHCP) addresses. It has worked with a real phone on that phone's hotspot. For a permanent setup
+with fixed addresses follow [`deploy/vm/README.md`](../deploy/vm/README.md): VM-A runs Server 1, VM-B runs Server 2,
 k3s, the registry and the league pods. In short:
 
 1. Create two VMs with fixed addresses that the phone can reach (in VirtualBox use a
@@ -328,7 +343,8 @@ The servers build on the VMs without the Android SDK.
 | Install fails with a signature mismatch | Uninstall the old app first: `adb uninstall com.matchpredict.app` (removes its chat history) |
 | App says **Cannot reach the server** (USB) | Both servers running? Run `scripts/phone-usb.sh` again. Was the app built by that script? |
 | Login works but the leaderboard cannot be reached | `PUBLIC_HOST` is wrong: `127.0.0.1` for USB, the PC's address for Wi-Fi. Restart Server 2 |
-| Nothing connects over Wi-Fi | Check `BIND_ADDRESS=0.0.0.0`, the firewall, that the router does not isolate Wi-Fi clients, and that **nearby devices** is allowed for the app |
+| **Cannot reach the server** after changing networks or methods | The app remembers the last server address, even when a new build is installed over it. Correct **Server address (testing)** on the login screen: `127.0.0.1` for USB, else the PC's or VM-B's address; empty it for the built-in one |
+| Nothing connects over Wi-Fi | Try the phone's own hotspot (section 6). Otherwise check `BIND_ADDRESS=0.0.0.0`, the firewall, that the router does not isolate Wi-Fi clients, and that **nearby devices** is allowed for the app |
 | Creating a league fails (processes) | Read `data/leagues/league-N/league.log` and Server 2's output |
 | Creating a league fails (k3s) | `docker exec mpa-k3s kubectl get pods -n matchpredict` and `docker exec mpa-k3s kubectl logs -n matchpredict deploy/league-1` (use the league's number) |
 | `Address already in use` | Another copy is still running: `ss -ltnp \| grep -E ':700[01]'` |

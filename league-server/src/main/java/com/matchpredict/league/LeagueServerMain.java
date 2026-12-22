@@ -5,7 +5,7 @@ import com.matchpredict.common.config.Env;
 import java.nio.file.Path;
 import java.time.Clock;
 
-/** One process (later: one container) per league, configured only through the environment. */
+/** One process or container per league, configured only through the environment. */
 public final class LeagueServerMain {
     private LeagueServerMain() {
     }

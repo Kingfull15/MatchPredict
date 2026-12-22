@@ -4,12 +4,15 @@ Server 1 runs on **VM-A**. Server 2, the Kubernetes (k3s) cluster, the image reg
 league server run on **VM-B**. The phone talks only to VM-B. This is the layout of
 `deploy/vm/README.md`, written out step by step.
 
-> **Status:** these steps have not been run on real VMs yet. Every piece was tested on one PC
-> (k3s in Docker, servers on the LAN address). If something differs, the troubleshooting table at
+> **Status:** run on two VirtualBox VMs on 2026-12-21. The app works when the PC is
+> connected to the test phone's own hotspot (SIM card needed); on another Wi-Fi hotspot the phone
+> could not reach VM-B (see [`HANDOFF.md`](HANDOFF.md)). VM restarts, section 9.1
+> and a full automatic day also work; kick, leave and transfer admin have not been tried on a phone.
+> If something differs, the troubleshooting table at
 > the end covers the likely causes. There is no TLS, so use a private network only.
 
 ```
- Phone (Wi-Fi) ──7000, 30100-30119──►  VM-B  Server 2 + k3s + registry + league pods
+ Phone (hotspot) ─7000, 30100-30119──►  VM-B  Server 2 + k3s + registry + league pods
                                          │
                                          └──7001──►  VM-A  Server 1  ──► football-data.org
 ```
@@ -32,7 +35,11 @@ address changes, follow section 9.1.
 ### 1.1 Hypervisor and network (the part that decides if it works)
 
 The phone must reach VM-B directly, so the VMs need **bridged networking**: each VM gets its
-own address on your home network, like another computer.
+own address on the network, like another computer.
+
+**Network that worked:** put a SIM card in the test phone, turn on its hotspot and connect the PC to
+it. On a different Wi-Fi hotspot the phone could not reach VM-B although the PC could, so start with
+this one.
 
 - **VirtualBox (recommended, works over Wi-Fi):** VM Settings → Network → Adapter 1 →
   *Attached to: Bridged Adapter*, choose your PC's network card (the Wi-Fi card if the PC uses
@@ -94,7 +101,7 @@ Both VMs need internet access (Gradle downloads its libraries and Docker pulls i
 
 ## 3. Copy the project from the PC
 
-Copying from the PC includes your uncommitted changes. On the PC, in the project folder:
+This copies the files as they are on the PC, committed or not. On the PC, in the project folder:
 
 ```sh
 for vm in <VM-A> <VM-B>; do
@@ -255,7 +262,7 @@ The databases (5434) and the registry (5065) listen on `127.0.0.1` only, so they
 
 ## 7. Build and install the app on the phone
 
-On the PC, with the phone on the **same Wi-Fi** as the VMs:
+On the PC, with the PC and the VMs on the **phone's hotspot** (section 1.1):
 
 ```sh
 ./gradlew :client-android:installDebug -PserverHost=<VM-B>      # phone on USB
@@ -341,13 +348,14 @@ Check with `ip -4 addr` on both VMs at the start of each test session.
 3. **VM-A:** nothing to do. Only if the **subnet** changed, add the firewall rule again:
    `sudo ufw allow from <SUBNET> to any port 7001 proto tcp`
 
-The script has not been run on real VMs yet.
+The script works on the test VMs. If it ever fails, edit the three addresses in
+`config/server2.env` by hand (step 6.2) and restart k3s and `matchpredict-server2`.
 
 ## 10. Troubleshooting
 
 | Problem | Check |
 |---|---|
-| App: *Cannot reach the server* | From the PC `nc -zv <VM-B> 7000`. On VM-B `ss -ltn \| grep 7000`, `sudo ufw status`. Phone on the same Wi-Fi? AP isolation off? Is the app's **Server address** field `<VM-B>`? |
+| App: *Cannot reach the server* | From the PC `nc -zv <VM-B> 7000`. On VM-B `ss -ltn \| grep 7000`, `sudo ufw status`. PC on the phone's hotspot (section 1.1)? Is the app's **Server address** field `<VM-B>`? |
 | Everything stopped working since the last session | An address probably changed: section 9.1 |
 | Login works, league leaderboard unreachable | Phone can reach 7000 but not 30100-30119: ufw rule, or `PUBLIC_HOST` wrong in `config/server2.env` |
 | Server 2 never says `Connected to Server 1` | `nc -zv <VM-A> 7001` from VM-B; VM-A ufw rule; same `SERVER_SECRET` on both; Server 1 running |

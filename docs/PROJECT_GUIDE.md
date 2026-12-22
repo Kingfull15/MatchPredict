@@ -77,7 +77,7 @@ length-prefixed JSON messages; the fifth is the Android app.
 | `.mcp.json` | Local tooling config for the IDE's MCP connection; not part of the application. |
 | `.idea/…` | IntelliJ project settings. |
 | `config/secrets.env.example` | Template for the git-ignored `config/secrets.env` (`SERVER_SECRET`, `FOOTBALL_API_KEY`, …). |
-| `design-backups/navy-60-30-10/` | A saved copy of the Android `res/` folder in an earlier visual design (navy 60-30-10 colours), with its own README. `scripts/restore-design.sh` copies it back. |
+| `design-backups/navy-60-30-10/` | A saved copy of the Android `res/` folder in an earlier visual design (navy 60-30-10 colours), with its own README. `scripts/restore-design.sh` copies it back; the README lists the one fix needed afterwards. |
 
 ---
 
@@ -119,7 +119,8 @@ Plain Java 17 so the Android app can use it too. Package `com.matchpredict.commo
 
 ### 3.4 `dto`: the data that travels
 
-All are plain data holders serialized as JSON. Grouped by purpose.
+All are data holders serialized as JSON. Most have public fields; `ChatMessage` and
+`ChatMessageList` are immutable, with getters. Grouped by purpose.
 
 | Group | Classes |
 |---|---|
@@ -197,7 +198,7 @@ league's data folder. Package `com.matchpredict.league`.
 | File | Purpose |
 |---|---|
 | `LeagueServerMain` | Entry point. Reads the environment and starts the server. When started as a local process it watches `PARENT_PID` and exits if Server 2 is gone. |
-| `LeagueServer` | Connects to Server 2 (`LEAGUE_HELLO` with its token, receiving the member list), accepts packets from Server 2 (`MEMBERS`, `MATCHES`, `RESULTS`, `MEMBER_REMOVED`) and serves clients. A client must first `AUTH`; the server asks Server 2 `VALIDATE_TOKEN` because Server 2 owns sessions. Client requests: `GET_DAY`, `SAVE_PREDICTIONS`, `LEADERBOARD`, `ACHIEVEMENTS`, `MEMBER_LIST`, `SEND_LEAGUE`, `SEND_PRIVATE`, `PENDING_PRIVATE`, `PRIVATE_ACK`. It builds chat messages itself so the sender and time are never taken from the client, and pushes `DAY_CHANGED` / `LEADERBOARD_CHANGED` to connected players. |
+| `LeagueServer` | Connects to Server 2 (`LEAGUE_HELLO` with its token, receiving the member list), accepts packets from Server 2 (`MEMBERS`, `MATCHES`, `RESULTS`, `MEMBER_REMOVED`) and serves clients. A client must first `AUTH`; the server asks Server 2 `VALIDATE_TOKEN` because Server 2 owns sessions. Client requests: `GET_DAY`, `SAVE_PREDICTIONS`, `LEADERBOARD`, `ACHIEVEMENTS`, `SEND_LEAGUE`, `SEND_PRIVATE`, `PENDING_PRIVATE`, `PRIVATE_ACK`. It builds chat messages itself so the sender and time are never taken from the client, and pushes `DAY_CHANGED` / `LEADERBOARD_CHANGED` to connected players. |
 | `LeagueStore` | All state of the league in H2. Tables: `members`, `match_day`, `day_matches`, `predictions`, `processed_packets`, `settled_days`, `achievements`, `private_messages`. Every change is one transaction. Key behaviours: a new day locks at the *earliest* kickoff; others' predictions are hidden until the lock; saving predictions is all-or-nothing; scoring happens once (guarded by the packet id), deletes the predictions, ignores voided matches; achievements keep the first date earned; a removed member loses all progress; private messages are held until the recipient's device acknowledges them. |
 | `ScoringRule` | Points for one match: 3 exact, 1 correct outcome, else 0. |
 | `Ranking` | Orders players by points, then exact scores; ties share a rank (1, 2, 2, 4) and are sorted alphabetically. |
@@ -213,13 +214,13 @@ league's data folder. Package `com.matchpredict.league`.
 
 Package `com.matchpredict.app`, Java, `minSdk 26`, `targetSdk 37`. The server address is baked in
 at build time (`SERVER_HOST`, default `10.0.2.2` = the PC as seen from the emulator; override with
-`-PserverHost=<ip>`). Permissions: `INTERNET`, `ACCESS_LOCAL_NETWORK`.
+`-PserverHost=<ip>`); debug builds can change it on the login screen. Permissions: `INTERNET`, `ACCESS_LOCAL_NETWORK`.
 
 ### 7.1 Application and data layer
 
 | File | Purpose |
 |---|---|
-| `MatchPredictApp` | The `Application` class; creates the single `Repository` for the whole app. |
+| `MatchPredictApp` | The `Application` class; creates the single `Repository` for the whole app and remembers the server address chosen in a debug build. |
 | `data/Repository` | **All talking to the servers.** Holds one connection to Server 2 and one per league server, reopening them when needed. Methods map one-to-one to server operations: register/login/logout, my leagues, create/join, pending requests, decide, members, kick, transfer admin, leave, delete, day, save predictions, leaderboard, achievements, chat send/receive/ack. Blocking work runs through `run(task, callback)` on a background thread. Exposes `changes()` (ticks when a server pushes a change) and `loggedOut()`. |
 | `data/TokenStore` | Keeps the session token encrypted with a key held in the Android Keystore. |
 | `data/ChatDatabase` | The Room (SQLite) database holding chat history on the phone. |
@@ -233,7 +234,7 @@ at build time (`SERVER_HOST`, default `10.0.2.2` = the PC as seen from the emula
 | File | Purpose |
 |---|---|
 | `BaseActivity` | Parent of all activities: gives access to the repository, sets the layout keeping it clear of system bars and keyboard, asks for the local-network permission, `restartAt` clears the back stack. |
-| `LoginActivity`, `RegisterActivity` | The two entry screens. Submit through `SubmitViewModel`. |
+| `LoginActivity`, `RegisterActivity` | The two entry screens. Submit through `SubmitViewModel`. In debug builds the login screen has a *Server address (testing)* field. |
 | `SubmitViewModel` | Holds one form submission's state (busy / done / error) so it survives rotation. |
 | `MainActivity` | The shell: content area plus a bottom navigation of four tabs (Leaderboard, Predict, League, Chat). |
 | `MainViewModel` | The shared state for the tabs: my leagues, selected league's leaderboard, achievements and match day, pending requests. Reloads whenever the repository reports a change and retries while a server is unreachable; keeps typed-but-unsaved scores (`drafts`). |
@@ -244,7 +245,7 @@ at build time (`SERVER_HOST`, default `10.0.2.2` = the PC as seen from the emula
 | `ConversationActivity` | One chat: history from the phone, input box, Send. Reconnects while open; reuses a message id on retry so nothing posts twice. |
 | `CreateLeagueActivity` | The league creation form: name and competition checkboxes. |
 | `LeagueDetailsActivity` | Members of a league, leaving it, and admin actions (kick, transfer admin, delete) with confirmation. |
-| `LeaguePicker` | The league dropdown shared by the Leaderboard and Predict tabs. |
+| `LeaguePicker` | The league dropdown shared by the Leaderboard, Predict and Chat tabs. |
 | `AchievementTexts` | Maps an achievement code to its title and description strings. |
 | `Texts` | Turns exceptions/error codes into user-readable strings; shows/hides text views; competition names. |
 
@@ -259,7 +260,7 @@ at build time (`SERVER_HOST`, default `10.0.2.2` = the PC as seen from the emula
 | `res/layout/view_league_picker.xml` | The reusable league dropdown. |
 | `res/menu/bottom_nav.xml` | The four bottom tabs. |
 | `res/values/strings.xml` | All texts (including error and achievement texts). |
-| `res/values/colors.xml`, `themes.xml` | Colour palette and the app theme (navy background, lighter boxes, amber accent). |
+| `res/values/colors.xml`, `themes.xml` | Colour palette and the app theme ("glass" design: dark navy background, translucent panels, yellow accent). |
 | `res/color/box_stroke.xml` | Colour selector for box outlines. |
 | `res/drawable/ic_*.xml` | Vector icons: back, chat, launcher, leaderboard, league, predict, settings. |
 | `res/drawable/area.xml`, `field.xml`, `dropdown_popup.xml`, `nav_bar.xml`, `screen_bg.xml` | Shapes and backgrounds for panels, input fields, the dropdown popup, the bottom bar and the screen. |
@@ -279,6 +280,7 @@ at build time (`SERVER_HOST`, default `10.0.2.2` = the PC as seen from the emula
 | `k8s-up.sh`, `k8s-down.sh`, `k8s-env.sh`, `k8s-test.sh` | Start/stop the local k3s cluster and image registry in Docker, set the environment Server 2 needs, and run the real-pod tests. |
 | `phone-usb.sh` | Builds and installs for a real phone over USB (`adb reverse`). |
 | `lan.sh` | Runs the system addressed by LAN IP, for testing with a phone over Wi-Fi. |
+| `vm-set-ip.sh` | Run on VM-B when DHCP changed an address: updates `config/server2.env` and restarts what depends on it. |
 | `reset.sh` | Deletes **all** local data (databases, league data, cluster). |
 | `restore-design.sh` | Restores a saved UI design from `design-backups/`. |
 
@@ -302,6 +304,7 @@ at build time (`SERVER_HOST`, default `10.0.2.2` = the PC as seen from the emula
 | `SETUP_GUIDE.md` | Step-by-step setup, including a real phone. |
 | `VM_TEST_GUIDE.md` | Testing on two Ubuntu VMs. |
 | `HANDOFF.md` | Current state and remaining work. |
+| `PRESENTATION_STUDY_GUIDE.md` / `.docx` | Study guide for the presentation: code walkthroughs with line numbers, demo plan, Q&A. The `.docx` has the same text. |
 | `PRESENTATION_QA.mk.md` | Presentation questions and answers (Macedonian). |
 | `wireframes/*.drawio`, `prompt.txt` | Screen wireframes (general layout, leaderboard, league create/join, creation form, chat) and the original project brief. |
 
@@ -311,7 +314,8 @@ at build time (`SERVER_HOST`, default `10.0.2.2` = the PC as seen from the emula
 
 **A player saves a prediction.** `PredictFragment.save` → `Repository.savePredictions` → the
 league server's `LeagueServer.handleClient` (`SAVE_PREDICTIONS`) → `LeagueStore` (rejects it if
-locked, saves all or none) → `LEADERBOARD_CHANGED` pushed to connected phones.
+locked, saves all or none) → the fresh day goes back to the player. Only a player's very first save
+also pushes `LEADERBOARD_CHANGED`, because it earns First Steps.
 
 **Results arrive.** `Scheduler` (01:00) → `Server1.close` → `Database` outbox → `Server1.deliver`
 → Server 2 stores it in `delivery_queue` and acknowledges → `DeliveryService` sends it to the
@@ -319,6 +323,6 @@ league server → `LeagueStore` scores with `ScoringRule`, `AchievementRules` an
 `DAY_CHANGED` + `LEADERBOARD_CHANGED` → the app reloads through `MainViewModel`.
 
 **Someone creates a league.** `CreateLeagueActivity` → `Repository.createLeague` →
-`Server2.createLeague` → `LeagueRepository` row in `CREATING` → `LeagueLauncher.create`
-(process or Kubernetes) → the new league server says `LEAGUE_HELLO` → Server 2 registers the
-league with Server 1 (`ADD_LEAGUE`, `SEND_TODAY`) → status `ACTIVE`.
+`Server2.createLeague` → `LeagueRepository` row in `CREATING` → Server 1 gets `ADD_LEAGUE` →
+`LeagueLauncher.create` (process or Kubernetes) → the new league server says `LEAGUE_HELLO` →
+Server 1 gets `SEND_TODAY` → status `ACTIVE`.

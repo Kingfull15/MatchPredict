@@ -150,7 +150,7 @@ public final class FootballDataMatchSource implements MatchSource {
         }
     }
 
-    /** Reports whether the key can read each of the each supported competition. */
+    /** Reports whether the key can read each supported competition. */
     public boolean check(PrintStream out) {
         LocalDate today = LocalDate.ofInstant(clock.instant(), Server1.ZONE);
         boolean all = true;
