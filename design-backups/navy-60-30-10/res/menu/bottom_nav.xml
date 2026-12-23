@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:id="@+id/nav_leaderboard" android:icon="@drawable/ic_leaderboard" android:title="@string/tab_leaderboard" />
-    <item android:id="@+id/nav_predict" android:icon="@drawable/ic_predict" android:title="@string/tab_predict" />
-    <item android:id="@+id/nav_league" android:icon="@drawable/ic_league" android:title="@string/tab_league" />
-    <item android:id="@+id/nav_chat" android:icon="@drawable/ic_chat" android:title="@string/tab_chat" />
-</menu>
