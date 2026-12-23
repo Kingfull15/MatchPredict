@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 60 / 30 / 10 -->
+    <!-- 60%: the dominant colour, the screen background. -->
+    <color name="background">#000080</color>
+    <!-- 30%: secondary, a lighter blue of the same family for boxes, bars and menus. -->
+    <color name="surface">#1B2A9E</color>
+    <color name="outline">#6573E0</color>
+    <color name="highlight">#3045C4</color>
+    <!-- 10%: the accent, amber: the opposite of blue, used sparingly for what must stand out. -->
+    <color name="primary">#FFC107</color>
+    <color name="on_primary">#000080</color>
+    <color name="accent">#FFC107</color>
+
+    <color name="text">#FFFFFF</color>
+    <color name="text_secondary">#CBD0F7</color>
+    <color name="warning">#FFE9A8</color>
+    <color name="error">#FF9C94</color>
+</resources>

@@ -1,0 +1,65 @@
+MATCHPREDICT: MOCK MODE ON THE VMs
+==================================
+Run everything on VM-A, unless it says VM-B.
+
+
+1. TURN MOCK MODE ON (VM-A)
+---------------------------
+sudo systemctl stop matchpredict-server1
+cd /opt/matchpredict
+BIND_ADDRESS=0.0.0.0 MATCH_SOURCE=mock KICKOFF_DELAY_MINUTES=5 scripts/server1.sh
+
+Leave this terminal open. KICKOFF_DELAY_MINUTES is the time until
+predictions lock.
+
+
+2. COMMANDS TO TYPE IN THAT TERMINAL
+------------------------------------
+matches                   create today's matches
+list                      show the open matches, numbered
+results                   finish the day with random scores
+results 2:1 0:0 x 1:3     finish with your own scores: one per match,
+                          in 'list' order (x = postponed)
+quit                      stop Server 1
+
+If it says a match day is already open, type: results
+
+
+3. GO BACK TO REAL DATA (VM-A)
+------------------------------
+In the Server 1 terminal (skip 'results' if no match day is open):
+
+results
+quit
+
+Then:
+
+sudo systemctl start matchpredict-server1
+systemctl status matchpredict-server1 --no-pager
+
+
+4. IF YOU CANNOT CREATE A LEAGUE
+--------------------------------
+Server 2 probably cannot reach Server 1.
+
+VM-A: show its address, then allow your network through the firewall.
+Example: for address 10.43.171.169 the network is 10.43.171.0/24
+
+ip -4 addr
+sudo ufw allow from <NETWORK> to any port 7001 proto tcp
+
+VM-B: check the connection and the log.
+
+nc -zv <VM-A ADDRESS> 7001
+journalctl -u matchpredict-server2 -n 30 --no-pager
+
+VM-B: if an address changed, run this:
+
+/opt/matchpredict/scripts/vm-set-ip.sh
+
+
+NOTE
+----
+Points and achievements from mock matches are permanent. Use a separate
+test league, and do not start a mock round while real matches are still
+waiting for results.
